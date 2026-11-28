@@ -1,4 +1,4 @@
-import { GLAccount } from '../types/erp';
+import type { GLAccount } from '../types/erp';
 
 export const COMPANY = {
   legalEntity: 'ABC Ltd',

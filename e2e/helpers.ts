@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { TOUR_SEARCH_TERM } from '../src/data/globalSearch';
 
 export function watchPage(page: Page) {
   const errors: string[] = [];
@@ -103,7 +104,7 @@ export async function followGuideUntil(page: Page, stopTitle: string) {
         await next.click({ force: true });
       });
     } else if (complete === 'search-used') {
-      await page.getByPlaceholder(/Search modules/i).fill('Paper');
+      await page.getByPlaceholder(/Search modules/i).fill(TOUR_SEARCH_TERM);
     } else {
       await clickCoach(page);
     }

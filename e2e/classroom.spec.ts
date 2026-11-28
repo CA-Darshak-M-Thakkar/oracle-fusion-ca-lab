@@ -139,10 +139,10 @@ test('student surfaces: springboard, navigator, search, map, lab pack, roles, EB
   await page.locator('[data-coach="global-search"]').evaluate((el) => {
     const input = el as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-    setter?.call(input, 'Paper');
+    setter?.call(input, 'Chair');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await expect(page.getByText(/Paper|PO-10|Patel/i).first()).toBeVisible();
+  await expect(page.getByText(/Office Chair/i).first()).toBeVisible();
 
   await page.getByRole('button', { name: /Process Map/ }).click();
   await expect(page.getByText(/Use/)).toBeVisible();

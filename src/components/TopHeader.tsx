@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
 import { DEMO_USERS } from '../data/seedData';
-import { ModuleRoute } from '../types/erp';
+import { searchLab } from '../data/globalSearch';
+import { emitGuide } from '../guide/events';
 import { StudentLabPackModal } from './StudentLabPackModal';
 
 interface TopHeaderProps {
@@ -30,26 +31,6 @@ interface TopHeaderProps {
   darkMode?: boolean;
   onToggleDarkMode?: () => void;
 }
-
-const SEARCH_INDEX: { label: string; category: string; route: ModuleRoute }[] = [
-  { label: 'Purchase Requisitions (Create Noncatalog / Shop)', category: 'Procurement', route: 'purchase_requisitions' },
-  { label: 'Create Noncatalog Request', category: 'Procurement', route: 'create_noncatalog' },
-  { label: 'Process Requisitions (Document Builder)', category: 'Procurement', route: 'process_requisitions' },
-  { label: 'Purchase Orders (Manage Orders)', category: 'Procurement', route: 'purchase_orders' },
-  { label: 'My Receipts / Receive Items (GRN)', category: 'Procurement', route: 'my_receipts' },
-  { label: 'Payables Invoices (3-Way Matching)', category: 'Payables', route: 'payables_invoices' },
-  { label: 'Payables Payments (Create Payment)', category: 'Payables', route: 'payables_payments' },
-  { label: 'Order Management (Create Sales Order)', category: 'Order Management', route: 'order_management' },
-  { label: 'Inventory Management (Pick Wave & Ship Confirm)', category: 'Supply Chain', route: 'inventory_management' },
-  { label: 'Manage Shipments & Packing Slip', category: 'Supply Chain', route: 'manage_shipments' },
-  { label: 'Receivables Billing (Manage Transactions)', category: 'Receivables', route: 'receivables_billing' },
-  { label: 'Accounts Receivable (Create Receipt)', category: 'Receivables', route: 'accounts_receivable' },
-  { label: 'Inquire on Detail Balances (GL)', category: 'General Accounting', route: 'detail_balances' },
-  { label: 'Journals (Subledger & Manual)', category: 'General Accounting', route: 'journals' },
-  { label: 'Scheduled Processes (Trial Balance & Aging)', category: 'Tools', route: 'scheduled_processes' },
-  { label: 'Audit Reports (Fusion Audit Trail)', category: 'Tools', route: 'audit_reports' },
-  { label: 'CA Audit Lab & Red Flags (Case Studies 9.1 & 9.2)', category: 'Risk Management', route: 'ca_audit_lab' },
-];
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenNavigator,
@@ -72,9 +53,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     resetDemoData,
     requisitions,
     purchaseOrders,
+    receipts,
     apInvoices,
+    apPayments,
     salesOrders,
     arTransactions,
+    items,
+    suppliers,
   } = useERP();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,38 +81,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const searchResults = searchQuery.trim()
-    ? [
-        ...SEARCH_INDEX.filter((item) =>
-          item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          item.category.toLowerCase().includes(searchQuery.toLowerCase())
-        ).map((item) => ({ ...item, id: undefined as string | undefined })),
-        ...purchaseOrders
-          .filter((po) => po.id.includes(searchQuery) || po.supplier.toLowerCase().includes(searchQuery.toLowerCase()))
-          .map((po) => ({
-            label: `PO #${po.id} — ${po.supplier} (₹${po.totalAmount})`,
-            category: 'Purchase Order',
-            route: 'edit_po' as ModuleRoute,
-            id: po.id,
-          })),
-        ...requisitions
-          .filter((r) => r.id.toLowerCase().includes(searchQuery.toLowerCase()) || r.description.toLowerCase().includes(searchQuery.toLowerCase()))
-          .map((r) => ({
-            label: `Req ${r.id} — ${r.description}`,
-            category: 'Requisition',
-            route: 'edit_requisition' as ModuleRoute,
-            id: r.id,
-          })),
-        ...salesOrders
-          .filter((so) => so.id.toLowerCase().includes(searchQuery.toLowerCase()) || so.customer.toLowerCase().includes(searchQuery.toLowerCase()))
-          .map((so) => ({
-            label: `${so.id} — ${so.customer}`,
-            category: 'Sales Order',
-            route: 'order_management' as ModuleRoute,
-            id: so.id,
-          })),
-      ].slice(0, 8)
-    : [];
+  const searchData = {
+    purchaseOrders,
+    requisitions,
+    salesOrders,
+    receipts,
+    apInvoices,
+    apPayments,
+    items,
+    suppliers,
+  };
+  const searchResults = searchLab(searchQuery, searchData);
 
   const pendingApprovals = requisitions.filter((r) => r.status === 'Pending approval').length;
   const varianceInvoices = apInvoices.filter((i) => i.matchStatus !== 'Matched (3-Way)').length;
@@ -161,10 +125,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             onFocus={() => setSearchFocused(true)}
             data-coach="global-search"
             onChange={(e) => {
-              setSearchQuery(e.target.value);
+              const value = e.target.value;
+              setSearchQuery(value);
               setSearchFocused(true);
-              if (e.target.value.trim().length > 1) {
-                window.dispatchEvent(new CustomEvent('fusion-guide', { detail: 'search-used' }));
+              // Only complete the guided search step when the term actually finds something.
+              if (searchLab(value, searchData).length > 0) {
+                emitGuide('search-used');
               }
             }}
             placeholder="Search modules, PO#, Requisition#, Invoices, Reports..."
