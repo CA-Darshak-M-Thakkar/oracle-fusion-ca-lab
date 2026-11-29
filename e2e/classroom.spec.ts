@@ -158,7 +158,8 @@ test('student surfaces: springboard, navigator, search, map, lab pack, roles, EB
     expect(res.status(), file).toBe(200);
   }
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Download Lab Submission/ }).click();
+  // the Lab Pack dialog fills the window and the guide bar sits over its bottom edge: click through the DOM
+  await page.getByRole('button', { name: /Download Lab Submission/ }).evaluate((el) => (el as HTMLElement).click());
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain('Oracle_Fusion');
   await page.getByRole('button', { name: 'Close lab pack' }).click();

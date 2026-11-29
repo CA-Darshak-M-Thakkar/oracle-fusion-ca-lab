@@ -305,7 +305,7 @@ const RAW_STEPS: Omit<GuideStep, 'preview'>[] = [
     coach: ['role-approver', 'user-menu'],
     coachText: 'Choose Approver.',
     completeOn: 'role-approver',
-    bubble: b('Approver role is back.', 'Only this role can open the order.', 'No entry.', 'Approval limits stop one person signing a very large order.'),
+    bubble: b('Approver role is back.', 'The Buyer cannot approve his own order, so the Approver role is needed.', 'No entry.', 'Approval limits stop one person signing a very large order.'),
   },
   {
     id: 'p2p-approve-po',

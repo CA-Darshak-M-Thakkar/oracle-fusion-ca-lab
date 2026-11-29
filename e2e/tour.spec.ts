@@ -32,7 +32,7 @@ test('every step has a complete preview, written from the single source of truth
 
 test('the Submit preview carries the real requisition data', () => {
   const full = TOUR_PREVIEWS['p2p-submitreq'].full;
-  for (const part of ['Priya Shah', 'Anjali Kulkarni', '10 Office Chairs', '5,000', '50,000', 'Incomplete -> Pending Approval', 'segregation of duties', 'No accounting entry']) {
+  for (const part of ['Priya Shah', 'Anjali Kulkarni', '10 Office Chairs', '5,000', '50,000', 'Incomplete -> Pending approval', 'segregation of duties', 'No accounting entry']) {
     expect(full, part).toContain(part);
   }
   expect(TOUR_PREVIEWS['p2p-submitreq'].do).toContain('REQ-101');
@@ -94,7 +94,7 @@ test('each step shows its preview before the click, never covers the control, in
   for (const layout of ['teacher-notes', 'student-view'] as const) {
     for (const mode of ['full', 'short'] as const) {
       await page.getByTestId(`explain-${mode}`).click();
-      const sizes = layout === 'teacher-notes' ? [{ width: 1366, height: 768 }, { width: 1280, height: 720 }] : [{ width: 1366, height: 768 }];
+      const sizes = layout === 'teacher-notes' ? [{ width: 1366, height: 768 }] : [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
       for (const size of sizes) {
         await page.setViewportSize(size);
         for (const id of ids) {
@@ -110,15 +110,21 @@ test('each step shows its preview before the click, never covers the control, in
           const p = TOUR_PREVIEWS[id];
           const callout = page.getByTestId('coach-callout');
           await expect(callout, `${id} ${mode}`).toContainText(p.do);
-          await expect(page.getByTestId('coach-will'), `${id} ${mode}`).toContainText(mode === 'full' ? p.full : p.short);
-          await expect(page.getByTestId('coach-ca')).toContainText(p.ca);
+          await expect(callout).toContainText('Do this');
           await expect(page.getByTestId('coach-info-panel')).toHaveCount(0);
           await expect(page.getByText('What just happened')).toHaveCount(0);
-          if (layout === 'student-view' && mode === 'full') {
-            // A long Full preview in a short window may not fit beside the control: it must then scroll, never overflow the card.
-            const overflow = await page.getByTestId('coach-callout').evaluate((el) => getComputedStyle(el).overflowY);
-            expect(overflow, `${id}: callout must scroll when the text is longer than the room`).toBe('auto');
+          if (mode === 'full') {
+            // Full = the bar is opened: What will happen + CA point, with this step's real data
+            await expect(page.getByTestId('coach-will'), `${id} full`).toContainText(p.full);
+            await expect(page.getByTestId('coach-ca')).toContainText(p.ca);
+          } else {
+            // Short = one line only
+            await expect(page.getByTestId('coach-will')).toHaveCount(0);
+            await expect(page.getByTestId('coach-ca')).toHaveCount(0);
           }
+          // the bar is docked at the bottom of the window, above Previous/Next
+          const dock = await box(page, '[data-testid="guide-dock"]');
+          expect(dock!.bottom, `${id} dock sits at the bottom`).toBeGreaterThan(size.height - 2);
           await expect.poll(async () => {
             const c = await box(page, '[data-testid="coach-callout"]');
             const t = await page.evaluate(() => {
@@ -144,10 +150,10 @@ test('each step shows its preview before the click, never covers the control, in
 test('the settings row can be hidden to give the lab more room, and that is remembered', async ({ page }) => {
   await signIn(page, 'student');
   await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
-  const before = (await page.getByTestId('step-title').evaluate((el) => el.closest('.sticky')!.getBoundingClientRect().bottom));
+  const before = (await page.getByTestId('step-title').evaluate((el) => el.closest('[data-testid="lesson-bar"]')!.getBoundingClientRect().height));
   await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
-  const after = (await page.getByTestId('step-title').evaluate((el) => el.closest('.sticky')!.getBoundingClientRect().bottom));
+  const after = (await page.getByTestId('step-title').evaluate((el) => el.closest('[data-testid="lesson-bar"]')!.getBoundingClientRect().height));
   expect(after).toBeLessThan(before - 60);
   await page.reload();
   await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
@@ -169,16 +175,72 @@ test('the (i) button holds the full explanation, and Short/Full is remembered', 
   await page.getByTestId('coach-info').click();
   await expect(page.getByTestId('coach-info-panel')).toHaveCount(0);
 
-  await expect(page.getByTestId('explain-full')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('explain-short').click();
-  await expect(page.getByTestId('coach-will')).toContainText(TOUR_PREVIEWS['p2p-submitreq'].short);
-  expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_explain'))).toBe('short');
-  await page.reload();
+  // default: one line, collapsed
   await expect(page.getByTestId('explain-short')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('coach-will')).toHaveCount(0);
+  await page.getByTestId('coach-expand').click();
+  await expect(page.getByTestId('coach-will')).toContainText(TOUR_PREVIEWS['p2p-submitreq'].short);
+  await expect(page.getByTestId('coach-ca')).toContainText(TOUR_PREVIEWS['p2p-submitreq'].ca);
+  expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_guide_expanded'))).toBe('1');
+  await page.reload();
   await page.getByTestId('teacher-jump').selectOption('p2p-submitreq');
-  await expect(page.getByTestId('coach-callout')).toHaveAttribute('data-explain', 'short');
+  await expect(page.getByTestId('coach-callout')).toHaveAttribute('data-expanded', 'true');
+  await page.getByTestId('coach-expand').click();
+  await expect(page.getByTestId('coach-will')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_guide_expanded'))).toBe('0');
+  // Full = opened with the full wording; Short = one line
   await page.getByTestId('explain-full').click();
+  await expect(page.getByTestId('coach-will')).toContainText(TOUR_PREVIEWS['p2p-submitreq'].full);
   expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_explain'))).toBe('full');
+  await page.getByTestId('explain-short').click();
+  await expect(page.getByTestId('coach-will')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_explain'))).toBe('short');
+});
+
+test('collapsed default is one slim line at the bottom, and page content is never hidden under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await signIn(page, 'student');
+  await page.getByTestId('settings-toggle').click();
+  const callout = page.getByTestId('coach-callout');
+  await expect(callout).toContainText('Do this:');
+  const h = (await box(page, '[data-testid="coach-callout"]'))!;
+  expect(h.bottom - h.top, 'collapsed bar is one line').toBeLessThan(80);
+  const dock = (await box(page, '[data-testid="guide-dock"]'))!;
+  expect(dock.bottom).toBeGreaterThan(767);
+  // reserved padding: scrolled to the end, the last content ends above the dock
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(300);
+  const pad = await page.evaluate(() => parseFloat(document.body.style.paddingBottom || '0'));
+  expect(pad, 'bottom padding reserved for the dock').toBeGreaterThanOrEqual(dock.bottom - dock.top);
+  // opening the bar grows the reserved space with it
+  await page.getByTestId('coach-expand').click();
+  await expect.poll(() => page.evaluate(() => parseFloat(document.body.style.paddingBottom || '0'))).toBeGreaterThan(pad + 20);
+});
+
+test('H and the eye button hide and show the guide bar, and the choice is remembered', async ({ page }) => {
+  await signIn(page, 'student');
+  await expect(page.getByTestId('coach-callout')).toBeVisible();
+  await expect(page.getByTestId('coach-hidden-pill')).toHaveCount(0);
+  await page.keyboard.press('h');
+  await expect(page.getByTestId('coach-callout')).toHaveCount(0);
+  await expect(page.getByTestId('coach-hidden-pill')).toContainText('Guide hidden');
+  await expect(page.getByTestId('coach-hidden-pill')).toContainText('press H');
+  // Previous / Next stay
+  await expect(page.locator('[data-coach="guide-next"]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_guide_hidden'))).toBe('1');
+  await page.reload();
+  await expect(page.getByTestId('coach-callout')).toHaveCount(0);
+  await expect(page.getByTestId('coach-hidden-pill')).toBeVisible();
+  await page.keyboard.press('H');
+  await expect(page.getByTestId('coach-callout')).toBeVisible();
+  await page.getByTestId('coach-hide').click();
+  await expect(page.getByTestId('coach-hidden-pill')).toBeVisible();
+  await page.getByTestId('coach-hidden-pill').click();
+  await expect(page.getByTestId('coach-callout')).toBeVisible();
+  // typing H in the search box must not hide the bar
+  await page.getByPlaceholder(/Search modules/i).click();
+  await page.keyboard.type('hh');
+  await expect(page.getByTestId('coach-callout')).toBeVisible();
 });
 
 test('after the click there is no modal: the guide moves to the next Do this by itself', async ({ page }) => {

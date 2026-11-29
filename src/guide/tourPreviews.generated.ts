@@ -17,6 +17,7 @@ export const TOUR_DATASET: Record<string, string> = {
  "requester": "Priya Shah",
  "buyer": "Amit Joshi",
  "approver": "Anjali Kulkarni",
+ "approvelimit": "5,00,000",
  "receiver": "Vikram Rao",
  "apclerk": "Neha Iyer",
  "cashier": "Arjun Patel",
@@ -169,7 +170,7 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  "ori-todo": {
   "do": "Look at the four boxes under Things to Finish, then click Next.",
   "short": "Nothing is posted. The boxes are work waiting to be done.",
-  "full": "Nothing is posted. The boxes show work waiting: requests to approve (for example the printers request REQ-15 is already Pending Approval), open orders, unpaid bills and customer dues. No accounting entry: this is a work queue, not a ledger.",
+  "full": "Nothing is posted. The boxes show work waiting: requests to approve (for example the printers request REQ-15 is already Pending approval), open orders, unpaid bills and customer dues. No accounting entry: this is a work queue, not a ledger.",
   "ca": "A queue that nobody opens is a weak control."
  },
  "ori-done": {
@@ -192,20 +193,20 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  },
  "p2p-submitreq": {
   "do": "Click Submit on requisition REQ-101.",
-  "short": "Priya Shah's request goes to Anjali Kulkarni; Incomplete -> Pending Approval; Priya Shah can no longer edit it. No entry.",
-  "full": "Priya Shah's request for 10 Office Chairs @ ₹5,000 = ₹50,000 goes to Anjali Kulkarni for approval; status Incomplete -> Pending Approval; Priya Shah can no longer edit it (maker cannot be checker = segregation of duties). No accounting entry yet: a request is only an internal ask, not a commitment.",
+  "short": "Priya Shah's request goes to Anjali Kulkarni; Incomplete -> Pending approval; Priya Shah can no longer edit it. No entry.",
+  "full": "Priya Shah's request for 10 Office Chairs @ ₹5,000 = ₹50,000 goes to Anjali Kulkarni for approval; status Incomplete -> Pending approval; Priya Shah can no longer edit it (maker cannot be checker = segregation of duties). No accounting entry yet: a request is only an internal ask, not a commitment.",
   "ca": "If the same person can raise and approve, the control has failed. Check this in audit."
  },
  "p2p-role-approver": {
   "do": "Open your name (top right) and choose Approver.",
-  "short": "You become Anjali Kulkarni (Approver). Nothing is posted; REQ-101 stays Pending Approval.",
-  "full": "You switch from Requester to the Approver role, Anjali Kulkarni. In a real company this is a different login. Nothing is posted and REQ-101 (₹50,000) stays Pending Approval until you press Approve. No accounting entry: changing role only changes what you may do.",
+  "short": "You become Anjali Kulkarni (Approver). Nothing is posted; REQ-101 stays Pending approval.",
+  "full": "You switch from Requester to the Approver role, Anjali Kulkarni. In a real company this is a different login. Nothing is posted and REQ-101 (₹50,000) stays Pending approval until you press Approve. No accounting entry: changing role only changes what you may do.",
   "ca": "Access should match the job. Check who holds approver rights."
  },
  "p2p-approve-req": {
   "do": "Click Approve on requisition REQ-101.",
-  "short": "Anjali Kulkarni approves REQ-101 (₹50,000); Pending Approval -> Approved. No entry: approval is a control, not a journal.",
-  "full": "Anjali Kulkarni approves REQ-101: 10 Office Chairs = ₹50,000; status Pending Approval -> Approved. The approver is a different role from the maker, so the system allows it (the requester would be stopped), and the approver's name goes into the audit trail. No accounting entry: approval is a control, not a journal, and nothing is ordered yet.",
+  "short": "Anjali Kulkarni approves REQ-101 (₹50,000); Pending approval -> Approved. No entry: approval is a control, not a journal.",
+  "full": "Anjali Kulkarni approves REQ-101: 10 Office Chairs = ₹50,000; status Pending approval -> Approved. The approver is a different role from the maker, so the system allows it (the requester would be stopped), the amount is inside Anjali Kulkarni's limit of ₹5,00,000, and the approver's name goes into the audit trail. No accounting entry: approval is a control, not a journal, and nothing is ordered yet.",
   "ca": "Keep the approver's name in the audit trail and test the approval limit."
  },
  "p2p-role-buyer": {
@@ -228,9 +229,9 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  },
  "p2p-role-approver-2": {
   "do": "Open your name and choose Approver.",
-  "short": "You become Anjali Kulkarni again to open PO-201. Nothing is posted.",
-  "full": "You switch back to the Approver role, Anjali Kulkarni, because only an approver can open PO-201 (₹50,000) for receiving. Nothing is posted and the order stays Pending Approval until you approve it.",
-  "ca": "Approval limits stop one person signing a very large order."
+  "short": "You become Anjali Kulkarni again, because Amit Joshi cannot approve the order he raised. Nothing is posted; PO-201 stays Pending Approval.",
+  "full": "You switch back to the Approver role, Anjali Kulkarni. PO-201 (₹50,000 to Sharma Traders) was raised by the Buyer, Amit Joshi, who cannot approve his own order (maker cannot be checker), so it waits for an approver. Nothing is posted and PO-201 stays Pending Approval until you press Approve in the next step. No accounting entry: changing role only changes what you may do.",
+  "ca": "Approval limits stop one person signing a very large order. Anjali Kulkarni's limit is ₹5,00,000."
  },
  "p2p-approve-po": {
   "do": "Click Approve on purchase order PO-201.",
@@ -282,13 +283,13 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  },
  "o2c-so": {
   "do": "Click Submit on the order for Mehta Stores: 2 Laptops @ ₹50,000.",
-  "short": "Order SO-1003 for ₹1,00,000 is accepted: Draft -> Awaiting Shipping. No entry: an order is not a sale.",
-  "full": "The order SO-1003 is created for Mehta Stores (Rajkot, Gujarat): 2 Laptops @ ₹50,000 = ₹1,00,000, terms Immediate. The credit check passes (limit ₹5,00,000), so the status goes Draft -> Awaiting Shipping instead of On Hold. No accounting entry: we accepted the order but have not earned revenue, because nothing has been delivered.",
+  "short": "Order SO-1003 for ₹1,00,000 is accepted (inside the credit limit): Draft -> Awaiting Shipping. No entry: an order is not a sale.",
+  "full": "The order SO-1003 is created for Mehta Stores (Rajkot, Gujarat): 2 Laptops @ ₹50,000 = ₹1,00,000, terms Immediate. The credit check was made when the order was saved: ₹1,00,000 is inside Mehta Stores's limit of ₹5,00,000, so it was not put On Hold. Submit now moves the status Draft -> Awaiting Shipping. No accounting entry: we accepted the order but have not earned revenue, because nothing has been delivered.",
   "ca": "Credit check stops a sale the customer may not pay. Ind AS 115 needs transfer of control, not an order."
  },
  "o2c-pick": {
   "do": "Click Release Pick on order SO-1003.",
-  "short": "The warehouse picks 2 Laptops; shipment SHIP-19 is Staged. No entry: stock is only reserved.",
+  "short": "The warehouse picks 2 Laptops; shipment SHIP-19 is Staged. No entry: picking is not a sale.",
   "full": "The warehouse picks 2 Laptops for SO-1003 and stages shipment SHIP-19; the order status goes Awaiting Shipping -> Picked. The laptops are packed but not yet with the carrier, and stock on hand does not fall yet. No accounting entry: picking is not a sale.",
   "ca": "Pick records are evidence when you test dispatch later."
  },
@@ -385,7 +386,7 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  "aud-done": {
   "do": "Click Finish.",
   "short": "Nothing is posted. You can buy, sell, read the books and start an audit.",
-  "full": "Nothing is posted. You finished all four labs. Chairs: stock and IGST in, bank out (₹59,000). Laptops: debtor, sales and GST out, cost out of stock, then bank in (₹1,18,000). Ask one student to state the chair entries and one to state the laptop entries.",
+  "full": "Nothing is posted. You finished all four labs. Chairs: stock and IGST in, bank out (₹59,000). Laptops: debtor in, sales and output GST credited, cost out of stock, then bank in and debtor cleared (₹1,18,000). Ask one student to state the chair entries and one to state the laptop entries.",
   "ca": "Keep maker and checker apart. That single habit prevents most of the cases in this course."
  }
 };

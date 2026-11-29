@@ -23,6 +23,7 @@ datasets:
     requester: "Priya Shah"
     buyer: "Amit Joshi"
     approver: "Anjali Kulkarni"
+    approvelimit: "5,00,000"   # Anjali Kulkarni (Approver) approval limit, seedData.ts DEMO_USERS
     receiver: "Vikram Rao"
     apclerk: "Neha Iyer"
     cashier: "Arjun Patel"

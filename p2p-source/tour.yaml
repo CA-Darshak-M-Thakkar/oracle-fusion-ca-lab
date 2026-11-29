@@ -51,7 +51,7 @@ steps:
   ori-todo:
     do: "Look at the four boxes under Things to Finish, then click Next."
     short: "Nothing is posted. The boxes are work waiting to be done."
-    full: "Nothing is posted. The boxes show work waiting: requests to approve (for example the printers request REQ-15 is already Pending Approval), open orders, unpaid bills and customer dues. No accounting entry: this is a work queue, not a ledger."
+    full: "Nothing is posted. The boxes show work waiting: requests to approve (for example the printers request REQ-15 is already Pending approval), open orders, unpaid bills and customer dues. No accounting entry: this is a work queue, not a ledger."
     ca: "A queue that nobody opens is a weak control."
   ori-done:
     do: "Click Next to start Lab 1."
@@ -72,18 +72,18 @@ steps:
     ca: "Look for a business reason on the request, not only an amount."
   p2p-submitreq:
     do: "Click Submit on requisition {{req}}."
-    short: "{{requester}}'s request goes to {{approver}}; Incomplete -> Pending Approval; {{requester}} can no longer edit it. No entry."
-    full: "{{requester}}'s request for {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} goes to {{approver}} for approval; status Incomplete -> Pending Approval; {{requester}} can no longer edit it (maker cannot be checker = segregation of duties). No accounting entry yet: a request is only an internal ask, not a commitment."
+    short: "{{requester}}'s request goes to {{approver}}; Incomplete -> Pending approval; {{requester}} can no longer edit it. No entry."
+    full: "{{requester}}'s request for {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} goes to {{approver}} for approval; status Incomplete -> Pending approval; {{requester}} can no longer edit it (maker cannot be checker = segregation of duties). No accounting entry yet: a request is only an internal ask, not a commitment."
     ca: "If the same person can raise and approve, the control has failed. Check this in audit."
   p2p-role-approver:
     do: "Open your name (top right) and choose Approver."
-    short: "You become {{approver}} (Approver). Nothing is posted; {{req}} stays Pending Approval."
-    full: "You switch from Requester to the Approver role, {{approver}}. In a real company this is a different login. Nothing is posted and {{req}} (₹{{amountsh}}) stays Pending Approval until you press Approve. No accounting entry: changing role only changes what you may do."
+    short: "You become {{approver}} (Approver). Nothing is posted; {{req}} stays Pending approval."
+    full: "You switch from Requester to the Approver role, {{approver}}. In a real company this is a different login. Nothing is posted and {{req}} (₹{{amountsh}}) stays Pending approval until you press Approve. No accounting entry: changing role only changes what you may do."
     ca: "Access should match the job. Check who holds approver rights."
   p2p-approve-req:
     do: "Click Approve on requisition {{req}}."
-    short: "{{approver}} approves {{req}} (₹{{amountsh}}); Pending Approval -> Approved. No entry: approval is a control, not a journal."
-    full: "{{approver}} approves {{req}}: {{qty}} {{itemdesc}}s = ₹{{amountsh}}; status Pending Approval -> Approved. The approver is a different role from the maker, so the system allows it (the requester would be stopped), and the approver's name goes into the audit trail. No accounting entry: approval is a control, not a journal, and nothing is ordered yet."
+    short: "{{approver}} approves {{req}} (₹{{amountsh}}); Pending approval -> Approved. No entry: approval is a control, not a journal."
+    full: "{{approver}} approves {{req}}: {{qty}} {{itemdesc}}s = ₹{{amountsh}}; status Pending approval -> Approved. The approver is a different role from the maker, so the system allows it (the requester would be stopped), the amount is inside {{approver}}'s limit of ₹{{approvelimit}}, and the approver's name goes into the audit trail. No accounting entry: approval is a control, not a journal, and nothing is ordered yet."
     ca: "Keep the approver's name in the audit trail and test the approval limit."
   p2p-role-buyer:
     do: "Open your name and choose Buyer."
@@ -102,9 +102,9 @@ steps:
     ca: "Orders opened by the buyer alone skip the control."
   p2p-role-approver-2:
     do: "Open your name and choose Approver."
-    short: "You become {{approver}} again to open {{po}}. Nothing is posted."
-    full: "You switch back to the Approver role, {{approver}}, because only an approver can open {{po}} (₹{{amountsh}}) for receiving. Nothing is posted and the order stays Pending Approval until you approve it."
-    ca: "Approval limits stop one person signing a very large order."
+    short: "You become {{approver}} again, because {{buyer}} cannot approve the order he raised. Nothing is posted; {{po}} stays Pending Approval."
+    full: "You switch back to the Approver role, {{approver}}. {{po}} (₹{{amountsh}} to {{supplier}}) was raised by the Buyer, {{buyer}}, who cannot approve his own order (maker cannot be checker), so it waits for an approver. Nothing is posted and {{po}} stays Pending Approval until you press Approve in the next step. No accounting entry: changing role only changes what you may do."
+    ca: "Approval limits stop one person signing a very large order. {{approver}}'s limit is ₹{{approvelimit}}."
   p2p-approve-po:
     do: "Click Approve on purchase order {{po}}."
     short: "{{approver}} approves {{po}}; Pending Approval -> Open; the warehouse may receive. No entry."
@@ -149,12 +149,12 @@ steps:
   # ---------------- Lab 2: sell and collect ----------------
   o2c-so:
     do: "Click Submit on the order for {{o2c_customer}}: {{o2c_qty}} {{o2c_item}}s @ ₹{{o2c_price}}."
-    short: "Order {{o2c_so}} for ₹{{o2c_amount}} is accepted: Draft -> Awaiting Shipping. No entry: an order is not a sale."
-    full: "The order {{o2c_so}} is created for {{o2c_customer}} ({{o2c_custplace}}): {{o2c_qty}} {{o2c_item}}s @ ₹{{o2c_price}} = ₹{{o2c_amount}}, terms Immediate. The credit check passes (limit ₹{{o2c_limit}}), so the status goes Draft -> Awaiting Shipping instead of On Hold. No accounting entry: we accepted the order but have not earned revenue, because nothing has been delivered."
+    short: "Order {{o2c_so}} for ₹{{o2c_amount}} is accepted (inside the credit limit): Draft -> Awaiting Shipping. No entry: an order is not a sale."
+    full: "The order {{o2c_so}} is created for {{o2c_customer}} ({{o2c_custplace}}): {{o2c_qty}} {{o2c_item}}s @ ₹{{o2c_price}} = ₹{{o2c_amount}}, terms Immediate. The credit check was made when the order was saved: ₹{{o2c_amount}} is inside {{o2c_customer}}'s limit of ₹{{o2c_limit}}, so it was not put On Hold. Submit now moves the status Draft -> Awaiting Shipping. No accounting entry: we accepted the order but have not earned revenue, because nothing has been delivered."
     ca: "Credit check stops a sale the customer may not pay. Ind AS 115 needs transfer of control, not an order."
   o2c-pick:
     do: "Click Release Pick on order {{o2c_so}}."
-    short: "The warehouse picks {{o2c_qty}} {{o2c_item}}s; shipment {{o2c_ship}} is Staged. No entry: stock is only reserved."
+    short: "The warehouse picks {{o2c_qty}} {{o2c_item}}s; shipment {{o2c_ship}} is Staged. No entry: picking is not a sale."
     full: "The warehouse picks {{o2c_qty}} {{o2c_item}}s for {{o2c_so}} and stages shipment {{o2c_ship}}; the order status goes Awaiting Shipping -> Picked. The laptops are packed but not yet with the carrier, and stock on hand does not fall yet. No accounting entry: picking is not a sale."
     ca: "Pick records are evidence when you test dispatch later."
   o2c-ship:
@@ -239,5 +239,5 @@ steps:
   aud-done:
     do: "Click Finish."
     short: "Nothing is posted. You can buy, sell, read the books and start an audit."
-    full: "Nothing is posted. You finished all four labs. Chairs: stock and IGST in, bank out (₹{{totalsh}}). Laptops: debtor, sales and GST out, cost out of stock, then bank in (₹{{o2c_gross}}). Ask one student to state the chair entries and one to state the laptop entries."
+    full: "Nothing is posted. You finished all four labs. Chairs: stock and IGST in, bank out (₹{{totalsh}}). Laptops: debtor in, sales and output GST credited, cost out of stock, then bank in and debtor cleared (₹{{o2c_gross}}). Ask one student to state the chair entries and one to state the laptop entries."
     ca: "Keep maker and checker apart. That single habit prevents most of the cases in this course."

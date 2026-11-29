@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, GraduationCap, Info, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, GraduationCap, Info, RotateCcw, X } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import { LAB_META, STEPS, stepIndex } from '../../guide/curriculum';
 import { AssistFeatures, AssistStyle } from '../../guide/assist';
@@ -48,6 +48,8 @@ function sameBox<T extends Record<string, number>>(prev: T | null, next: T) {
 
 const PRESENTER_KEY = 'oracle_fusion_presenter';
 export const EXPLAIN_KEY = 'oracle_fusion_explain';
+export const EXPANDED_KEY = 'oracle_fusion_guide_expanded';
+export const HIDDEN_KEY = 'oracle_fusion_guide_hidden';
 export const SETTINGS_KEY = 'oracle_fusion_settings_bar';
 type ExplainMode = 'short' | 'full';
 /** Pause after a correct click, so the student sees the result before the next Do this. */
@@ -72,9 +74,9 @@ export const GuideProvider: React.FC<{
   const [phase, setPhase] = useState<'act' | 'done'>('act');
   const [explain, setExplainState] = useState<ExplainMode>(() => {
     try {
-      return localStorage.getItem(EXPLAIN_KEY) === 'short' ? 'short' : 'full';
+      return localStorage.getItem(EXPLAIN_KEY) === 'full' ? 'full' : 'short';
     } catch {
-      return 'full';
+      return 'short';
     }
   });
   const [settingsOpen, setSettingsOpenState] = useState<boolean>(() => {
@@ -98,6 +100,33 @@ export const GuideProvider: React.FC<{
   const forwardRef = useRef(false);
   const advanceRef = useRef<() => void>(() => undefined);
   const explainRef = useRef<ExplainMode>('full');
+  const readFlag = (key: string, fallback: boolean) => {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : v === '1';
+    } catch {
+      return fallback;
+    }
+  };
+  const writeFlag = (key: string, value: boolean) => {
+    try {
+      localStorage.setItem(key, value ? '1' : '0');
+    } catch {
+      /* private mode: keep it for this visit only */
+    }
+  };
+  // The guide bar is one line by default; the arrow button opens "What will happen" + the CA point.
+  const [expanded, setExpandedState] = useState<boolean>(() => readFlag(EXPANDED_KEY, false));
+  const setExpanded = (open: boolean) => {
+    setExpandedState(open);
+    writeFlag(EXPANDED_KEY, open);
+  };
+  const [guideHidden, setGuideHiddenState] = useState<boolean>(() => readFlag(HIDDEN_KEY, false));
+  const setGuideHidden = (hide: boolean) => {
+    setGuideHiddenState(hide);
+    writeFlag(HIDDEN_KEY, hide);
+  };
+  // Short = one line, Full = opened with the full wording
   const setExplain = (mode: ExplainMode) => {
     setExplainState(mode);
     try {
@@ -105,7 +134,22 @@ export const GuideProvider: React.FC<{
     } catch {
       /* ignore */
     }
+    setExpanded(mode === 'full');
   };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'h' && e.key !== 'H') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      setGuideHiddenState((prev) => {
+        writeFlag(HIDDEN_KEY, !prev);
+        return !prev;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [freeExplore, setFreeExplore] = useState(false);
   const [teacherOpen, setTeacherOpen] = useState(false);
   const [wide, setWide] = useState(true);
@@ -114,15 +158,32 @@ export const GuideProvider: React.FC<{
   const [ripple, setRipple] = useState<{ x: number; y: number; id: number } | null>(null);
   const [wrongToast, setWrongToast] = useState(0);
   const [targetId, setTargetId] = useState<string | null>(null);
-  const [calloutPos, setCalloutPos] = useState<{ top: number; left: number; maxWidth: number; maxHeight: number } | null>(null);
   const [stage, setStage] = useState({ left: 0, width: 0, top: 0, barTop: 0 });
   const lessonRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const bottomBarRef = useRef<HTMLDivElement>(null);
-  const calloutRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const [detailsMax, setDetailsMax] = useState<number | null>(null);
   const presenterRef = useRef<HTMLElement>(null);
   const step = STEPS[index];
   explainRef.current = explain;
+  // Keep page content clear of the docked guide bar (it changes height when opened, hidden or closed)
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const node = bottomBarRef.current;
+    if (!node) return;
+    const apply = () => {
+      document.body.style.paddingBottom = `${Math.ceil(node.getBoundingClientRect().height) + 8}px`;
+    };
+    apply();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
+    ro?.observe(node);
+    return () => {
+      ro?.disconnect();
+      document.body.style.paddingBottom = '';
+    };
+  }, [isSignedIn, expanded, guideHidden, infoOpen, assist]);
   const isTeacher = !!currentUser.isTeacher;
 
   useEffect(() => {
@@ -244,123 +305,41 @@ export const GuideProvider: React.FC<{
       if (!el) {
         setRect(null);
       } else {
-        const lessonBottom = lessonRef.current?.getBoundingClientRect().bottom ?? 0;
+        // The lesson bar only stays on screen (sticky) in tall windows; in short ones it scrolls away so the lab gets the room.
+        const lessonSticky = !!lessonRef.current && getComputedStyle(lessonRef.current).position === 'sticky';
+        const lessonBottom = lessonSticky ? lessonRef.current!.getBoundingClientRect().bottom : 0;
         const barTop = bottomBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
         const r = el.getBoundingClientRect();
         const inMenu = !!el.closest('header');
         const inView = r.top >= lessonBottom - 1 && r.bottom <= barTop - 1 && r.left >= 0 && r.right <= window.innerWidth;
         if (!inView && inMenu && r.top < lessonBottom) window.scrollTo({ top: 0, left: 0 });
-        else if (!inView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        else if (!inView) {
+          // centre the control in the free band between the lesson bar and the docked guide bar
+          const regionTop = lessonBottom + 8;
+          const regionHeight = Math.max(0, barTop - 8 - regionTop);
+          const desiredTop = regionTop + Math.max(0, (regionHeight - r.height) / 2);
+          window.scrollBy({ top: r.top - desiredTop, left: 0, behavior: 'instant' as ScrollBehavior });
+        }
         setRect(el.getBoundingClientRect());
       }
 
-      const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const column = columnRef.current?.getBoundingClientRect();
-      const boundsLeft = Math.max(8, column?.left ?? 8);
-      const boundsRight = Math.max(boundsLeft + 160, (column?.right ?? window.innerWidth) - 8);
       const barTop = bottomBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
-      const margin = 8;
       const nextStage = { left: column?.left ?? 0, width: column?.width ?? window.innerWidth, top: column?.top ?? 0, barTop };
       setStage((prev) => (sameBox(prev, nextStage) ? prev : nextStage));
 
-      const card = calloutRef.current;
-      const target = el?.getBoundingClientRect();
-      if (card && assist !== 'off') {
-        const notes = presenterRef.current?.getBoundingClientRect();
-        const notesInColumn = !!notes && notes.width > 2 && notes.left < boundsRight - 12 && notes.right > boundsLeft + 12;
-        const lessonBottom = lessonRef.current?.getBoundingClientRect().bottom ?? 0;
-        const roomTop = Math.max(notesInColumn ? notes!.bottom + margin : margin, lessonBottom + margin);
-        const gap = barTop - margin - roomTop;
-        const available = Math.max(72, gap);
-        const maxWidth = Math.max(160, Math.min(boundsRight - boundsLeft, (explainRef.current === 'full' ? 32 : 28) * rootPx));
-        card.style.maxWidth = `${maxWidth}px`;
-        card.style.maxHeight = `${available}px`;
-        const height = Math.max(card.offsetHeight, 110);
-        const fittedHeight = Math.min(height, available);
-        let width = Math.min(Math.max(card.offsetWidth, 180), maxWidth);
-        const targetInBar = !!target && target.bottom > barTop - 4;
-        let left = boundsLeft;
-        let top = Math.max(roomTop, barTop - margin - fittedHeight);
-        if (target && !targetInBar) {
-          const besideLeft = target.left - margin - width;
-          const above = target.top - margin - fittedHeight;
-          const fitsBesideLeft = besideLeft >= boundsLeft && above >= roomTop && target.bottom <= barTop - margin;
-          const fitsBesideRight = target.right + margin + width <= boundsRight && target.top >= roomTop && target.top + fittedHeight <= barTop - margin;
-          if (fitsBesideLeft) {
-            left = besideLeft;
-            top = Math.min(Math.max(roomTop, target.top), barTop - margin - fittedHeight);
-          } else if (fitsBesideRight) {
-            left = target.right + margin;
-            top = Math.max(roomTop, Math.min(target.top, barTop - margin - fittedHeight));
-          } else {
-            left = Math.min(Math.max(boundsLeft, target.left), Math.max(boundsLeft, boundsRight - width));
-          }
-        } else if (targetInBar && target) {
-          const leftOfButton = target.left - margin - width;
-          left = leftOfButton >= boundsLeft ? leftOfButton : boundsLeft;
-        }
-        const panelBox = presenterRef.current?.getBoundingClientRect();
-        if (panelBox && panelBox.width > 2 && top < panelBox.bottom && top + fittedHeight > panelBox.top && left < panelBox.right) {
-          const beside = panelBox.right + margin;
-          if (beside + 140 <= boundsRight) {
-            left = beside;
-            width = Math.min(width, boundsRight - beside);
-          } else if (panelBox.top - margin - fittedHeight >= margin) {
-            top = panelBox.top - margin - fittedHeight;
-          }
-        }
-        if (left + width > boundsRight) left = Math.max(boundsLeft, boundsRight - width);
-        const limit = Math.min(barTop, window.innerHeight) - margin;
-        if (top + fittedHeight > limit) top = Math.max(margin, limit - fittedHeight);
-        let maxHeight = available;
-        if (target && !targetInBar) {
-          const pad = 6;
-          const hits = (t0: number, l0: number, h0: number) =>
-            !(l0 + width <= target.left - pad || l0 >= target.right + pad || t0 + h0 <= target.top - pad || t0 >= target.bottom + pad);
-          if (hits(top, left, fittedHeight)) {
-            const aboveRoom = target.top - pad - margin - roomTop;
-            const belowRoom = limit - (target.bottom + pad + margin);
-            const clampLeft = (l0: number) => Math.min(Math.max(boundsLeft, l0), Math.max(boundsLeft, boundsRight - width));
-            if (aboveRoom < fittedHeight && belowRoom < fittedHeight) {
-              // No room above or below the control: bring the control up so the card fits under it.
-              const delta = target.top - (roomTop + margin + pad);
-              if (delta > 6) window.scrollBy({ top: delta, left: 0, behavior: 'instant' as ScrollBehavior });
-            }
-            if (aboveRoom >= fittedHeight) {
-              top = target.top - pad - fittedHeight;
-              left = clampLeft(left);
-            } else if (belowRoom >= fittedHeight) {
-              top = target.bottom + pad;
-              left = clampLeft(left);
-            } else if (aboveRoom >= belowRoom && aboveRoom > 72) {
-              maxHeight = aboveRoom;
-              top = roomTop;
-            } else if (belowRoom > 72) {
-              maxHeight = belowRoom;
-              top = target.bottom + pad;
-            }
-            if (hits(top, left, Math.min(fittedHeight, maxHeight))) {
-              // Last resort: put the card beside the control, using the width that is free there.
-              const leftRoom = target.left - pad - margin - boundsLeft;
-              const rightRoom = boundsRight - (target.right + pad + margin);
-              if (leftRoom >= 240 && leftRoom >= rightRoom) {
-                left = boundsLeft;
-                width = Math.min(width, leftRoom);
-              } else if (rightRoom >= 240) {
-                left = target.right + pad + margin;
-                width = Math.min(width, rightRoom);
-              }
-              top = Math.max(roomTop, Math.min(target.top, limit - Math.min(fittedHeight, available)));
-              maxHeight = Math.max(72, Math.min(available, limit - top));
-            }
-          }
-        }
-        const nextCallout = { top, left, maxWidth: width, maxHeight };
-        // the measuring above wrote to the element directly; leave it in the state we computed
-        card.style.maxWidth = `${width}px`;
-        card.style.maxHeight = `${maxHeight}px`;
-        setCalloutPos((prev) => (sameBox(prev, nextCallout) ? prev : nextCallout));
+      // The opened bar must not climb over the control the student has to click: cap its text area, which then scrolls.
+      const dockBox = dockRef.current?.getBoundingClientRect();
+      const detailsBox = detailsRef.current?.getBoundingClientRect();
+      if (dockBox) {
+        const fixedHeight = dockBox.height - (detailsBox?.height ?? 0) + (bottomBarRef.current ? bottomBarRef.current.getBoundingClientRect().height - dockBox.height : 0);
+        const base = Math.round(window.innerHeight * 0.38);
+        const tb = el?.getBoundingClientRect();
+        const room = tb && tb.bottom < window.innerHeight ? window.innerHeight - (tb.bottom + 10) - fixedHeight : base;
+        const next = Math.max(48, Math.min(base, Math.floor(room)));
+        setDetailsMax((prev) => (prev === next ? prev : next));
       }
+
     };
     place();
     const iv = window.setInterval(place, 500);
@@ -412,7 +391,7 @@ export const GuideProvider: React.FC<{
     : step.preview.do;
 
   const lessonBar = (
-      <div ref={lessonRef} className="sticky top-0 z-40 border-b border-sky-700 bg-slate-950 text-slate-50">
+      <div ref={lessonRef} data-testid="lesson-bar" className={`z-[60] border-b border-sky-700 bg-slate-950 text-slate-50 ${teacherOpen ? 'sticky top-0' : 'relative [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-0'}`}>
         <div className="mx-auto max-w-6xl px-4 py-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-[12rem] flex-1">
@@ -648,65 +627,6 @@ export const GuideProvider: React.FC<{
           </svg>
         </div>
       )}
-      {assist !== 'off' && (
-        <div
-          ref={calloutRef}
-          data-testid="coach-callout"
-          data-assist-ui
-          data-explain={explain}
-          data-phase={phase}
-          className="fixed z-[90] rounded-lg border-2 border-amber-300 bg-slate-950 px-4 py-3 text-amber-50 shadow-2xl"
-          style={{
-            top: calloutPos?.top ?? 8,
-            left: calloutPos?.left ?? 8,
-            maxWidth: calloutPos?.maxWidth ?? 320,
-            maxHeight: calloutPos?.maxHeight ?? 240,
-            overflow: 'auto',
-            // a reading step has no control to protect: let clicks pass through the card to the page
-            pointerEvents: rect && targetId !== 'guide-next' ? 'auto' : 'none',
-            visibility: calloutPos ? 'visible' : 'hidden',
-          }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-base font-semibold text-amber-300">{phase === 'done' ? '✓ Done. Next step coming up' : 'Do this'}</div>
-            {!ebsHint && (
-              <button
-                type="button"
-                data-testid="coach-info"
-                aria-expanded={infoOpen}
-                aria-label="Full explanation: what you did, why, the entry, the CA point"
-                title="Full explanation"
-                style={{ pointerEvents: 'auto' }}
-                onClick={() => setInfoOpen((v) => !v)}
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 ${infoOpen ? 'bg-amber-300 text-slate-950' : 'text-amber-300'}`}
-              >
-                <Info className="h-5 w-5" />
-              </button>
-            )}
-          </div>
-          <p data-testid="coach-do" className="mt-1 text-xl font-semibold leading-snug">{coachCopy}</p>
-          {!ebsHint && (
-            <>
-              <p data-testid="coach-will" className="mt-2 text-lg leading-snug text-slate-100">
-                <span className="font-semibold text-amber-300">What will happen. </span>
-                {explain === 'full' ? step.preview.full : step.preview.short}
-              </p>
-              <p data-testid="coach-ca" className="mt-2 text-lg leading-snug text-sky-200">
-                <span className="font-semibold text-sky-300">CA point. </span>
-                {step.preview.ca}
-              </p>
-              {infoOpen && (
-                <div data-testid="coach-info-panel" style={{ pointerEvents: 'auto' }} className="mt-3 space-y-2 border-t border-amber-300/60 pt-3 text-lg leading-snug text-slate-100">
-                  <p><strong className="text-amber-300">What you did. </strong>{step.bubble.did}</p>
-                  <p><strong className="text-amber-300">Why a business does it. </strong>{step.bubble.why}</p>
-                  <p><strong className="text-amber-300">The entry. </strong>{step.bubble.entry}</p>
-                  <p><strong className="text-amber-300">The CA point. </strong>{step.bubble.ca}</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
       <AssistExtras
         show={phase === 'act' && assist !== 'off'}
         features={features}
@@ -732,10 +652,103 @@ export const GuideProvider: React.FC<{
       )}
       <div
         ref={bottomBarRef}
-        data-testid="guide-bar"
-        className="fixed bottom-0 z-[80] flex items-center justify-between gap-3 border-t border-sky-700 bg-slate-950 px-4 py-3 text-slate-50"
+        data-testid="guide-dock"
+        className="fixed bottom-0 z-[80] text-slate-50"
         style={{ left: stage.width ? stage.left : 0, width: stage.width || '100%' }}
       >
+        {assist !== 'off' && !guideHidden && (
+          <div
+            ref={dockRef}
+            data-testid="coach-callout"
+            data-assist-ui
+            data-explain={explain}
+            data-expanded={expanded}
+            data-phase={phase}
+            className="border-t-2 border-amber-300 bg-slate-950 text-amber-50 shadow-[0_-6px_18px_rgba(0,0,0,0.5)]"
+          >
+            {(expanded || infoOpen) && !ebsHint && (
+              <div ref={detailsRef} style={{ maxHeight: detailsMax ?? undefined }} className="max-h-[38vh] overflow-y-auto border-b border-amber-300/40 px-4 py-2">
+                {expanded && (
+                  <>
+                    <p data-testid="coach-will" className="text-lg leading-snug text-slate-100">
+                      <span className="font-semibold text-amber-300">What will happen. </span>
+                      {explain === 'full' ? step.preview.full : step.preview.short}
+                    </p>
+                    <p data-testid="coach-ca" className="mt-1 text-lg leading-snug text-sky-200">
+                      <span className="font-semibold text-sky-300">CA point. </span>
+                      {step.preview.ca}
+                    </p>
+                  </>
+                )}
+                {infoOpen && (
+                  <div data-testid="coach-info-panel" className="mt-2 space-y-1 border-t border-amber-300/50 pt-2 text-lg leading-snug text-slate-100">
+                    <p><strong className="text-amber-300">What you did. </strong>{step.bubble.did}</p>
+                    <p><strong className="text-amber-300">Why a business does it. </strong>{step.bubble.why}</p>
+                    <p><strong className="text-amber-300">The entry. </strong>{step.bubble.entry}</p>
+                    <p><strong className="text-amber-300">The CA point. </strong>{step.bubble.ca}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="flex items-center gap-2 px-4 py-1.5">
+              <p data-testid="coach-do" className="min-w-0 flex-1 text-xl font-semibold leading-snug">
+                <span className="text-amber-300">{phase === 'done' ? '✓ Done. ' : 'Do this: '}</span>
+                {phase === 'done' ? 'Next step coming up' : coachCopy}
+              </p>
+              {!ebsHint && (
+                <button
+                  type="button"
+                  data-testid="coach-expand"
+                  aria-expanded={expanded}
+                  aria-label={expanded ? 'Hide what will happen' : 'Show what will happen and the CA point'}
+                  title={expanded ? 'Hide what will happen' : 'What will happen + CA point'}
+                  onClick={() => setExpanded(!expanded)}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 text-amber-300"
+                >
+                  <ChevronDown className={`h-5 w-5 transition-transform ${expanded ? '' : 'rotate-180'}`} />
+                </button>
+              )}
+              {!ebsHint && (
+                <button
+                  type="button"
+                  data-testid="coach-info"
+                  aria-expanded={infoOpen}
+                  aria-label="Full explanation: what you did, why, the entry, the CA point"
+                  title="Full explanation"
+                  onClick={() => setInfoOpen((v) => !v)}
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 ${infoOpen ? 'bg-amber-300 text-slate-950' : 'text-amber-300'}`}
+                >
+                  <Info className="h-5 w-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="coach-hide"
+                aria-label="Hide the guide bar (press H)"
+                title="Hide the guide bar (press H)"
+                onClick={() => setGuideHidden(true)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-slate-400 text-slate-200"
+              >
+                <EyeOff className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        )}
+        {assist !== 'off' && guideHidden && (
+          <button
+            type="button"
+            data-testid="coach-hidden-pill"
+            data-assist-ui
+            onClick={() => setGuideHidden(false)}
+            className="absolute bottom-full right-3 mb-1 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-slate-950 px-3 py-1 text-base font-semibold text-amber-200 shadow-lg"
+          >
+            <Eye className="h-4 w-4" /> Guide hidden — press H
+          </button>
+        )}
+        <div
+          data-testid="guide-bar"
+          className="flex items-center justify-between gap-3 border-t border-sky-700 bg-slate-950 px-4 py-3 text-slate-50"
+        >
         <button
           type="button"
           onClick={() => goTo(index - 1)}
@@ -763,6 +776,7 @@ export const GuideProvider: React.FC<{
         >
           {index >= STEPS.length - 1 ? 'Finish' : 'Next'} <ChevronRight className="h-6 w-6" />
         </button>
+      </div>
       </div>
         </>,
         document.body,
