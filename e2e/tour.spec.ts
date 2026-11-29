@@ -87,42 +87,72 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('each step shows its preview before the click, never covers the control, in Full and Short', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   await signIn(page, 'teacher');
   const ids = STEPS.map((s) => s.id);
-  for (const mode of ['full', 'short'] as const) {
-    await page.getByTestId(`explain-${mode}`).click();
-    for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
-      await page.setViewportSize(size);
-      for (const id of ids) {
-        await page.getByTestId('teacher-jump').selectOption(id);
-        const p = TOUR_PREVIEWS[id];
-        const callout = page.getByTestId('coach-callout');
-        await expect(callout, `${id} ${mode}`).toContainText(p.do);
-        await expect(page.getByTestId('coach-will'), `${id} ${mode}`).toContainText(mode === 'full' ? p.full : p.short);
-        await expect(page.getByTestId('coach-ca')).toContainText(p.ca);
-        // The full explanation stays behind the (i) button
-        await expect(page.getByTestId('coach-info-panel')).toHaveCount(0);
-        await expect(page.getByText('What just happened')).toHaveCount(0);
-        await expect.poll(async () => {
-          const c = await box(page, '[data-testid="coach-callout"]');
-          const t = await page.evaluate(() => {
-            const id2 = document.querySelector('[data-testid="assist-layer"]')?.getAttribute('data-target');
-            const el = id2 ? document.querySelector(`[data-coach="${id2}"]`) : null;
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-          });
-          const next = await box(page, '[data-coach="guide-next"]');
-          if (!c || !t) return 'missing';
-          if (hit(c, t)) return `covers target ${JSON.stringify({ c, t })}`;
-          if (next && hit(c, next)) return 'covers Next';
-          if (c.left < 0 || c.right > size.width + 1 || c.bottom > size.height + 1 || c.top < 0) return `off screen ${JSON.stringify(c)}`;
-          return 'ok';
-        }, { message: `${id} (${mode}) callout placement`, timeout: 6000 }).toBe('ok');
+  // two layouts: teacher with the notes panel open, and the student view (notes closed, settings row hidden)
+  for (const layout of ['teacher-notes', 'student-view'] as const) {
+    for (const mode of ['full', 'short'] as const) {
+      await page.getByTestId(`explain-${mode}`).click();
+      const sizes = layout === 'teacher-notes' ? [{ width: 1366, height: 768 }, { width: 1280, height: 720 }] : [{ width: 1366, height: 768 }];
+      for (const size of sizes) {
+        await page.setViewportSize(size);
+        for (const id of ids) {
+          if (layout === 'student-view') {
+            if ((await page.getByTestId('teacher-jump').count()) === 0) await page.getByRole('button', { name: 'Presenter', exact: true }).click();
+            await page.getByTestId('teacher-jump').selectOption(id);
+            await page.getByTestId('presenter-close').click();
+            if ((await page.getByTestId('settings-toggle').textContent())?.includes('Hide')) await page.getByTestId('settings-toggle').click();
+          } else {
+            if ((await page.getByTestId('teacher-jump').count()) === 0) await page.getByRole('button', { name: 'Presenter', exact: true }).click();
+            await page.getByTestId('teacher-jump').selectOption(id);
+          }
+          const p = TOUR_PREVIEWS[id];
+          const callout = page.getByTestId('coach-callout');
+          await expect(callout, `${id} ${mode}`).toContainText(p.do);
+          await expect(page.getByTestId('coach-will'), `${id} ${mode}`).toContainText(mode === 'full' ? p.full : p.short);
+          await expect(page.getByTestId('coach-ca')).toContainText(p.ca);
+          await expect(page.getByTestId('coach-info-panel')).toHaveCount(0);
+          await expect(page.getByText('What just happened')).toHaveCount(0);
+          if (layout === 'student-view' && mode === 'full') {
+            // A long Full preview in a short window may not fit beside the control: it must then scroll, never overflow the card.
+            const overflow = await page.getByTestId('coach-callout').evaluate((el) => getComputedStyle(el).overflowY);
+            expect(overflow, `${id}: callout must scroll when the text is longer than the room`).toBe('auto');
+          }
+          await expect.poll(async () => {
+            const c = await box(page, '[data-testid="coach-callout"]');
+            const t = await page.evaluate(() => {
+              const id2 = document.querySelector('[data-testid="assist-layer"]')?.getAttribute('data-target');
+              const el = id2 ? document.querySelector(`[data-coach="${id2}"]`) : null;
+              if (!el) return null;
+              const r = el.getBoundingClientRect();
+              return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+            });
+            const next = await box(page, '[data-coach="guide-next"]');
+            if (!c || !t) return 'missing';
+            if (hit(c, t)) return `covers target ${JSON.stringify({ c, t })}`;
+            if (next && hit(c, next)) return 'covers Next';
+            if (c.left < 0 || c.right > size.width + 1 || c.bottom > size.height + 1 || c.top < 0) return `off screen ${JSON.stringify(c)}`;
+            return 'ok';
+          }, { message: `${id} (${layout}, ${mode}, ${size.width}x${size.height}) callout placement`, timeout: 6000 }).toBe('ok');
+        }
       }
     }
   }
+});
+
+test('the settings row can be hidden to give the lab more room, and that is remembered', async ({ page }) => {
+  await signIn(page, 'student');
+  await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
+  const before = (await page.getByTestId('step-title').evaluate((el) => el.closest('.sticky')!.getBoundingClientRect().bottom));
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
+  const after = (await page.getByTestId('step-title').evaluate((el) => el.closest('.sticky')!.getBoundingClientRect().bottom));
+  expect(after).toBeLessThan(before - 60);
+  await page.reload();
+  await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
 });
 
 test('the (i) button holds the full explanation, and Short/Full is remembered', async ({ page }) => {

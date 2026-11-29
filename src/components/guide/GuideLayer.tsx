@@ -48,6 +48,7 @@ function sameBox<T extends Record<string, number>>(prev: T | null, next: T) {
 
 const PRESENTER_KEY = 'oracle_fusion_presenter';
 export const EXPLAIN_KEY = 'oracle_fusion_explain';
+export const SETTINGS_KEY = 'oracle_fusion_settings_bar';
 type ExplainMode = 'short' | 'full';
 /** Pause after a correct click, so the student sees the result before the next Do this. */
 const ADVANCE_MS = 700;
@@ -76,6 +77,21 @@ export const GuideProvider: React.FC<{
       return 'full';
     }
   });
+  const [settingsOpen, setSettingsOpenState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SETTINGS_KEY) !== 'hidden';
+    } catch {
+      return true;
+    }
+  });
+  const setSettingsOpen = (open: boolean) => {
+    setSettingsOpenState(open);
+    try {
+      localStorage.setItem(SETTINGS_KEY, open ? 'shown' : 'hidden');
+    } catch {
+      /* private mode: keep it for this visit only */
+    }
+  };
   const [infoOpen, setInfoOpen] = useState(false);
   const [finished, setFinished] = useState(false);
   const advanceTimer = useRef<number | null>(null);
@@ -406,7 +422,7 @@ export const GuideProvider: React.FC<{
               <div data-testid="step-title" data-complete={step.completeOn} data-coaches={step.coach.join(' ')} className="text-xl font-semibold leading-tight">{step.title}</div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ClassroomToolbar
+              {settingsOpen && <ClassroomToolbar
                 fontScale={fontScale}
                 onFont={onFont}
                 dark={dark}
@@ -416,7 +432,17 @@ export const GuideProvider: React.FC<{
                 features={features}
                 onFeatures={onFeatures}
                 voiceNotice={voiceNotice}
-              />
+              />}
+              <button
+                type="button"
+                data-testid="settings-toggle"
+                data-assist-ui
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen(!settingsOpen)}
+                className="rounded-md border border-slate-500 bg-slate-800 px-2 py-0.5 text-base font-semibold text-slate-100"
+              >
+                {settingsOpen ? 'Hide settings' : 'Settings'}
+              </button>
               <div data-testid="explain-switch" data-assist-ui role="group" aria-label="Explanations" className="inline-flex items-center gap-1 rounded-md border border-slate-500 px-1.5 py-0.5">
                 <span className="text-base text-slate-200">Explanations</span>
                 {(['short', 'full'] as const).map((mode) => (
