@@ -51,6 +51,7 @@ test('new assist guides on day 0 and all four labs', async ({ page }) => {
     await page.getByTestId(id).check();
   }
 
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('[data-coach="navigator-btn"]').click();
   await expect(page.getByTestId('assist-wrong-toast')).toHaveText('Not this one - look for the arrow');
   await expect(page.getByRole('button', { name: 'Purchase Requisitions' }).first()).toBeVisible();

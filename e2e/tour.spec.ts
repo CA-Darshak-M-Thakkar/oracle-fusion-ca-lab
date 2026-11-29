@@ -210,11 +210,11 @@ test('collapsed default is one slim line at the bottom, and page content is neve
   // reserved padding: scrolled to the end, the last content ends above the dock
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(300);
-  const pad = await page.evaluate(() => parseFloat(document.body.style.paddingBottom || '0'));
+  const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-testid="lesson-content"]')!).paddingBottom || '0'));
   expect(pad, 'bottom padding reserved for the dock').toBeGreaterThanOrEqual(dock.bottom - dock.top);
   // opening the bar grows the reserved space with it
   await page.getByTestId('coach-expand').click();
-  await expect.poll(() => page.evaluate(() => parseFloat(document.body.style.paddingBottom || '0'))).toBeGreaterThan(pad + 20);
+  await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-testid="lesson-content"]')!).paddingBottom || '0'))).toBeGreaterThan(pad + 20);
 });
 
 test('H and the eye button hide and show the guide bar, and the choice is remembered', async ({ page }) => {

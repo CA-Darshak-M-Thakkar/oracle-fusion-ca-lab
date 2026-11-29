@@ -164,6 +164,7 @@ export const GuideProvider: React.FC<{
   const bottomBarRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const [dockH, setDockH] = useState(112);
   const [detailsMax, setDetailsMax] = useState<number | null>(null);
   const presenterRef = useRef<HTMLElement>(null);
   const step = STEPS[index];
@@ -173,15 +174,12 @@ export const GuideProvider: React.FC<{
     if (!isSignedIn) return;
     const node = bottomBarRef.current;
     if (!node) return;
-    const apply = () => {
-      document.body.style.paddingBottom = `${Math.ceil(node.getBoundingClientRect().height) + 8}px`;
-    };
+    const apply = () => setDockH(Math.ceil(node.getBoundingClientRect().height) + 8);
     apply();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
     ro?.observe(node);
     return () => {
       ro?.disconnect();
-      document.body.style.paddingBottom = '';
     };
   }, [isSignedIn, expanded, guideHidden, infoOpen, assist]);
   const isTeacher = !!currentUser.isTeacher;
@@ -391,7 +389,7 @@ export const GuideProvider: React.FC<{
     : step.preview.do;
 
   const lessonBar = (
-      <div ref={lessonRef} data-testid="lesson-bar" className={`z-[60] border-b border-sky-700 bg-slate-950 text-slate-50 ${teacherOpen ? 'sticky top-0' : 'relative [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-0'}`}>
+      <div ref={lessonRef} data-testid="lesson-bar" className="border-b border-sky-700 bg-slate-950 text-slate-50">
         <div className="mx-auto max-w-6xl px-4 py-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-[12rem] flex-1">
@@ -553,12 +551,13 @@ export const GuideProvider: React.FC<{
               data-assist-ui
               data-testid="presenter-panel"
               data-layout="flow"
-              className="fixed bottom-28 left-3 z-[70] flex max-h-[40vh] w-[min(16rem,46vw)] flex-col overflow-hidden rounded-lg border border-amber-300 bg-slate-900 text-slate-50 shadow-xl"
+              style={{ bottom: dockH + 8 }}
+              className="fixed left-3 z-[70] flex max-h-[40vh] w-[min(16rem,46vw)] flex-col overflow-hidden rounded-lg border border-amber-300 bg-slate-900 text-slate-50 shadow-xl"
             >
               {notes}
             </aside>
           )}
-          <div className="pb-28">{children}</div>
+          <div data-testid="lesson-content" className="pb-28" style={{ paddingBottom: Math.max(112, dockH) }}>{children}</div>
         </div>
         {isTeacher && teacherOpen && wide && (
           <aside
@@ -577,7 +576,8 @@ export const GuideProvider: React.FC<{
           type="button"
           data-testid="presenter-tab"
           onClick={() => setPresenter(true)}
-          className="fixed bottom-28 left-3 z-[70] rounded-full bg-amber-400 px-4 py-2 text-lg font-semibold text-slate-950 shadow-lg"
+          style={{ bottom: dockH + 8 }}
+          className="fixed left-3 z-[70] rounded-full bg-amber-400 px-4 py-2 text-lg font-semibold text-slate-950 shadow-lg"
         >
           Notes
         </button>
