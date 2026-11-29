@@ -1,4 +1,5 @@
-import { ModuleRoute } from '../types/erp';
+import type { ModuleRoute } from '../types/erp';
+import { TOUR_PREVIEWS, type TourPreview } from './tourPreviews.generated';
 
 export type LabId = 'orientation' | 'p2p' | 'o2c' | 'gl' | 'audit';
 
@@ -21,6 +22,8 @@ export interface GuideStep {
   /** Event name, or "next" when reading is enough. */
   completeOn: string;
   bubble: BubbleCopy;
+  /** Shown BEFORE the click in the Do this box. Generated from p2p-source/tour.yaml (single source of truth). */
+  preview: TourPreview;
   kind?: 'complete';
 }
 
@@ -34,7 +37,7 @@ export const LAB_META: { id: LabId; label: string }[] = [
 
 const b = (did: string, why: string, entry: string, ca: string): BubbleCopy => ({ did, why, entry, ca });
 
-export const STEPS: GuideStep[] = [
+const RAW_STEPS: Omit<GuideStep, 'preview'>[] = [
   {
     id: 'ori-erp',
     moduleId: 'orientation',
@@ -696,6 +699,12 @@ export const STEPS: GuideStep[] = [
     ),
   },
 ];
+
+export const STEPS: GuideStep[] = RAW_STEPS.map((s) => {
+  const preview = TOUR_PREVIEWS[s.id];
+  if (!preview) throw new Error(`No tour preview for step ${s.id}. Add it to p2p-source/tour.yaml and run build.py.`);
+  return { ...s, preview };
+});
 
 export function stepIndex(id: string | null | undefined): number {
   if (!id) return 0;

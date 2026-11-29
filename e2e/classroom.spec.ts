@@ -92,10 +92,8 @@ test('student walks orientation and all four labs by the arrows', async ({ page 
   await noHorizontalOverflow(page);
 
   await followGuideToEnd(page);
-  await expect(page.getByText('The four labs are done.')).toBeVisible();
-  await expect(page.getByText(/Chairs: stock and GST/)).toBeVisible();
-  await page.getByRole('button', { name: /Got it/ }).click();
-  await expect(page.locator('[data-coach="bubble-next"]')).toHaveCount(0);
+  await expect(page.getByTestId('class-complete')).toBeVisible();
+  await expect(page.getByText('What just happened')).toHaveCount(0);
 
   await goHash(page, 'scheduled_processes');
   await page.getByRole('button', { name: 'View Output' }).first().click();
@@ -247,9 +245,6 @@ test('teacher presenter: talking points, jump, reset, attendance, and a student 
   await expect(page.getByTestId('step-title')).toHaveText('Trial balance');
   await clickCoach(page);
   await expect(page.getByText(/Books balance\. Debit total/)).toBeVisible();
-  if (await page.getByRole('button', { name: /Got it/ }).isVisible()) {
-    await page.getByRole('button', { name: /Got it/ }).click();
-  }
 
   await page.getByRole('button', { name: /Reset demo data/ }).click();
   await expect(page.getByText('Demo reset')).toBeVisible();

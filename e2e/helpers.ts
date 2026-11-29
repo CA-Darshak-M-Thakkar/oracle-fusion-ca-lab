@@ -37,6 +37,15 @@ export async function clickCoach(page: Page) {
   const title = ((await page.getByTestId('step-title').textContent()) || '').trim();
   const ring = page.getByTestId('coach-ring');
   await expect(ring, `no guide mark on “${title}”`).toBeVisible({ timeout: 8000 });
+  // the guide scrolls the control into view a moment after the step changes
+  await expect
+    .poll(async () => {
+      const b0 = await ring.boundingBox();
+      const sy = await page.evaluate(() => window.scrollY);
+      const okBox = !!b0 && b0.y >= 0 && b0.y + b0.height <= (page.viewportSize()?.height ?? 800) + 120;
+      return okBox ? 'ok' : `ring ${JSON.stringify(b0)} scrollY ${sy}`;
+    }, { message: `guide arrow for “${title}” never came on screen`, timeout: 4000 })
+    .toBe('ok');
   const box = await ring.boundingBox();
   expect(box, 'guide arrow has no box').toBeTruthy();
   expect(box!.width).toBeGreaterThan(8);
@@ -63,12 +72,6 @@ export async function clickCoach(page: Page) {
   expect(clicked, `no visible target for ${ids.join(', ')}`).toBeTruthy();
 }
 
-export async function dismissBubble(page: Page) {
-  const gotIt = page.getByRole('button', { name: /Got it/ });
-  await expect(gotIt).toBeVisible();
-  await gotIt.click();
-}
-
 /** Follow the highlighted control until the named step title is showing, then stop before leaving it. */
 export async function followGuideUntil(page: Page, stopTitle: string) {
   let last = '';
@@ -77,11 +80,6 @@ export async function followGuideUntil(page: Page, stopTitle: string) {
   for (let i = 0; i < 160; i++) {
     title = (await page.getByTestId('step-title').innerText()).trim();
     if (title === stopTitle) return;
-    if (await page.getByRole('button', { name: /Got it/ }).isVisible().catch(() => false)) {
-      await dismissBubble(page);
-      stuck = 0;
-      continue;
-    }
     const coachNow = await page.locator('[data-coach]').evaluateAll((els) =>
       els
         .filter((el) => {
@@ -108,15 +106,17 @@ export async function followGuideUntil(page: Page, stopTitle: string) {
     } else {
       await clickCoach(page);
     }
-    await page.waitForTimeout(350);
+    // no modal any more: the guide moves on by itself after a correct click
+    await page
+      .waitForFunction((old) => (document.querySelector('[data-testid="step-title"]')?.textContent || '').trim() !== old, title, { timeout: 6000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(150);
   }
   throw new Error(`never reached “${stopTitle}” (stuck on “${title}”)`);
 }
 
 export async function followGuideToEnd(page: Page) {
   await followGuideUntil(page, 'You finished the class');
-  if (!(await page.getByRole('button', { name: /Got it/ }).isVisible().catch(() => false))) {
-    await page.locator('[data-coach="guide-next"]').click();
-  }
-  await expect(page.getByRole('button', { name: /Got it/ })).toBeVisible();
+  await page.locator('[data-coach="guide-next"]').click();
+  await expect(page.getByTestId('class-complete')).toBeVisible();
 }

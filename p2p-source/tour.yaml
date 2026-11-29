@@ -1,0 +1,243 @@
+# Guided-tour previews for the Oracle Fusion lab (one block per step id in lab/src/guide/curriculum.ts).
+# Shown BEFORE the click in the yellow "Do this" box:
+#   do    = the action, with the real document / person / item
+#   short = one-line "What will happen" (Short mode)
+#   full  = the elaborate "What will happen" (Full mode): document no., person, item, qty, rate, amount, status change, accounting entry or "no entry yet" + reason
+#   ca    = one-line CA point
+# Strings use {{key}} from data.yaml (datasets.abc). build.py resolves them and writes src/guide/tourPreviews.generated.ts,
+# and fails if a step id is missing or a {{key}} is unknown. Change a value in data.yaml and every preview follows.
+steps:
+  # ---------------- Day 0: orientation ----------------
+  ori-erp:
+    do: "Read the page, then click Next."
+    short: "Nothing is posted. You learn the idea of one shared system."
+    full: "Nothing is posted and no document is created. You read why {{company}} keeps buying, stores, sales and accounts in one system, so the store and the accounts see the same records. No accounting entry yet: this step is only the idea."
+    ca: "Check that the system's story matches the real goods and the real cash."
+  ori-fusion:
+    do: "Read the page, then click Next."
+    short: "Nothing is posted. Fusion Cloud is the current product; EBS R12 is the older one."
+    full: "Nothing is posted. You learn that Oracle Fusion Cloud (current system) runs on the internet and that EBS R12 (older system) is the older forms product. This class works in Fusion; EBS is only an optional look at old screens. No accounting entry: it is a concept step."
+    ca: "Ask which product the client uses before you test its controls."
+  ori-ca:
+    do: "Read the page, then click Next."
+    short: "Nothing is posted. You see why a CA needs to read an ERP."
+    full: "Nothing is posted. You see that most companies keep their books inside an ERP, so the purchase order, the receipt and the bill are the audit evidence behind profit. No accounting entry: this is the reason for the course, not a transaction."
+    ca: "Ind AS and the Companies Act audit trail both live inside these screens."
+  ori-sim:
+    do: "Read the page, then click Next."
+    short: "Nothing is posted. This is a practice company, {{company}}, not real Oracle."
+    full: "Nothing is posted. You learn the practice company: {{company}}, {{companyAddr}}, GSTIN {{gstin}} (dummy teaching data). Money is in rupees and the numbers are round on purpose, so you can say Dr and Cr aloud. No accounting entry: the practice data is already set up."
+    ca: "Never quote these balances as a real company's results."
+  ori-modules:
+    do: "Read the page, then click Next."
+    short: "Nothing is posted. You only hear the names of the other Fusion modules."
+    full: "Nothing is posted. You hear that Fusion also has HCM (people), SCM (stock and supply), CX (customers), EPM (plans and reports), Projects, Fixed Assets and Cash Management. This class runs buying, selling and the ledger only. No accounting entry: no module is operated here."
+    ca: "User access in the other modules is still an internal-control question."
+  ori-spring:
+    do: "Look along the row of tabs, then click Next."
+    short: "Nothing is posted. The row of tabs is the Springboard (home page)."
+    full: "Nothing is posted. After login Fusion opens the Springboard, a home page of apps with tabs such as Procurement and Payables. You are signed in as {{requester}} (Requester), so you see the apps that role may open. No accounting entry: you are only looking."
+    ca: "A missing app can mean the user has no access. That is a control."
+  ori-nav:
+    do: "Click ORACLE (top left) to open the Navigator."
+    short: "Nothing is posted. The Navigator is the full menu in a list."
+    full: "Nothing is posted. The word ORACLE at the top left opens the Navigator, the same menu as the Springboard but as a list. Open it once and close it. No accounting entry: opening a menu changes no record."
+    ca: "Auditors use the Navigator to see which tasks a role can open."
+  ori-search:
+    do: "Click the search box and type Chair."
+    short: "Nothing is posted. Search finds the Office Chair item, and later {{req}} and {{po}}."
+    full: "Nothing is posted. Typing Chair lists the {{itemdesc}} item (₹{{pricec}}, {{uom}}). After you finish Lab 1 the same word also finds request {{req}} and order {{po}}, and typing Sharma finds {{supplier}} (Mumbai). The step moves on only when the search finds something. No accounting entry: search only finds a record, it does not post one."
+    ca: "Search is not a control. Approval is."
+  ori-todo:
+    do: "Look at the four boxes under Things to Finish, then click Next."
+    short: "Nothing is posted. The boxes are work waiting to be done."
+    full: "Nothing is posted. The boxes show work waiting: requests to approve (for example the printers request REQ-15 is already Pending Approval), open orders, unpaid bills and customer dues. No accounting entry: this is a work queue, not a ledger."
+    ca: "A queue that nobody opens is a weak control."
+  ori-done:
+    do: "Click Next to start Lab 1."
+    short: "Nothing is posted. Lab 1 buys {{qty}} {{itemdesc}}s from {{supplier}}."
+    full: "Nothing is posted. Orientation ends here. Lab 1 buys {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} from {{supplier}}, Mumbai, and walks it through {{req}}, {{po}}, {{rcpt}}, {{invno}} and {{payno}}. No accounting entry yet: the first entries come at the receipt."
+    ca: "From here, watch who is allowed to approve."
+
+  # ---------------- Lab 1: buy and pay ----------------
+  p2p-cart:
+    do: "Click Add to Cart: {{qty}} {{itemdesc}}s @ ₹{{pricec}} from {{supplier}}."
+    short: "{{requester}} puts {{qty}} {{itemdesc}}s (₹{{amountsh}}) in the cart. No entry: a request is not a purchase."
+    full: "{{requester}} (Requester) puts {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} (supplier {{supplier}}, deliver to {{orgname}}) in the cart. No document number yet; {{req}} is given when you review and save. No accounting entry: a request is only an internal ask, nothing is bought and nobody owes anything."
+    ca: "No request means the purchase was never authorised."
+  p2p-review:
+    do: "Click Review & Submit to open request {{req}}."
+    short: "The cart becomes {{req}} for ₹{{amountsh}}, status Incomplete. No entry yet."
+    full: "The cart becomes requisition {{req}} for {{requester}}: {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}}, supplier {{supplier}}. Status is Incomplete: saved but not sent to anyone, so you can still check it. No accounting entry: it is still only an internal ask."
+    ca: "Look for a business reason on the request, not only an amount."
+  p2p-submitreq:
+    do: "Click Submit on requisition {{req}}."
+    short: "{{requester}}'s request goes to {{approver}}; Incomplete -> Pending Approval; {{requester}} can no longer edit it. No entry."
+    full: "{{requester}}'s request for {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} goes to {{approver}} for approval; status Incomplete -> Pending Approval; {{requester}} can no longer edit it (maker cannot be checker = segregation of duties). No accounting entry yet: a request is only an internal ask, not a commitment."
+    ca: "If the same person can raise and approve, the control has failed. Check this in audit."
+  p2p-role-approver:
+    do: "Open your name (top right) and choose Approver."
+    short: "You become {{approver}} (Approver). Nothing is posted; {{req}} stays Pending Approval."
+    full: "You switch from Requester to the Approver role, {{approver}}. In a real company this is a different login. Nothing is posted and {{req}} (₹{{amountsh}}) stays Pending Approval until you press Approve. No accounting entry: changing role only changes what you may do."
+    ca: "Access should match the job. Check who holds approver rights."
+  p2p-approve-req:
+    do: "Click Approve on requisition {{req}}."
+    short: "{{approver}} approves {{req}} (₹{{amountsh}}); Pending Approval -> Approved. No entry: approval is a control, not a journal."
+    full: "{{approver}} approves {{req}}: {{qty}} {{itemdesc}}s = ₹{{amountsh}}; status Pending Approval -> Approved. The approver is a different role from the maker, so the system allows it (the requester would be stopped), and the approver's name goes into the audit trail. No accounting entry: approval is a control, not a journal, and nothing is ordered yet."
+    ca: "Keep the approver's name in the audit trail and test the approval limit."
+  p2p-role-buyer:
+    do: "Open your name and choose Buyer."
+    short: "You become {{buyer}} (Buyer), who deals with {{supplier}}. Nothing is posted."
+    full: "You switch to the Buyer role, {{buyer}}. The approver should not also type the purchase order, so a different role does it. Approved {{req}} (₹{{amountsh}}) is waiting to become an order. No accounting entry: only the role changes."
+    ca: "One person with every purchasing role can hide a fake supplier."
+  p2p-po:
+    do: "Select {{req}}, click Add to Document Builder, click OK, then Create."
+    short: "{{buyer}} makes order {{po}} to {{supplier}} for ₹{{amountsh}}; status Incomplete. No entry: an order is not a liability yet."
+    full: "{{buyer}} turns approved {{req}} into purchase order {{po}} to {{supplier}} (Mumbai): {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} before GST. The order is Incomplete and {{req}} becomes Converted to PO. No accounting entry yet: the order is a promise, not a liability, until goods or a bill arrive."
+    ca: "An order to an unknown supplier is a red flag."
+  p2p-submit-po:
+    do: "Click Submit on purchase order {{po}}."
+    short: "{{po}} (₹{{amountsh}}) goes to {{approver}}; Incomplete -> Pending Approval; {{buyer}} cannot approve it. No entry."
+    full: "Order {{po}} to {{supplier}} for ₹{{amountsh}} goes to {{approver}}; status Incomplete -> Pending Approval. {{buyer}}, who raised it, cannot approve it (maker cannot be checker). No accounting entry: the order is still only a promise."
+    ca: "Orders opened by the buyer alone skip the control."
+  p2p-role-approver-2:
+    do: "Open your name and choose Approver."
+    short: "You become {{approver}} again to open {{po}}. Nothing is posted."
+    full: "You switch back to the Approver role, {{approver}}, because only an approver can open {{po}} (₹{{amountsh}}) for receiving. Nothing is posted and the order stays Pending Approval until you approve it."
+    ca: "Approval limits stop one person signing a very large order."
+  p2p-approve-po:
+    do: "Click Approve on purchase order {{po}}."
+    short: "{{approver}} approves {{po}}; Pending Approval -> Open; the warehouse may receive. No entry."
+    full: "{{approver}} approves {{po}} (₹{{amountsh}} to {{supplier}}); status Pending Approval -> Open, so {{supplier}} can deliver and the warehouse may receive the {{qty}} chairs. No accounting entry yet: an open order is a commitment, not a liability."
+    ca: "Receiving against an unapproved order is a control failure."
+  p2p-role-receiver:
+    do: "Open your name and choose Warehouse Receiver."
+    short: "You become {{receiver}} (Warehouse Receiver). Nothing is posted yet."
+    full: "You switch to the Warehouse Receiver role, {{receiver}}. The person who raised or approved the order should not also say the goods arrived. Nothing is posted until you receive the {{qty}} {{itemdesc}}s against {{po}}."
+    ca: "No receipt means we might pay for goods we never got."
+  p2p-grn:
+    do: "Click Receive the chairs on {{po}}."
+    short: "{{receiver}} receives {{qty}} chairs as {{rcpt}}. Dr Receiving Inspection ₹{{amountsh}} / Cr GR/IR ₹{{amountsh}}, then into stock."
+    full: "{{receiver}} receives all {{qty}} {{itemdesc}}s against {{po}} as receipt {{rcpt}}; the order goes Open -> Closed for Receiving and stock rises by {{qty}}. Two entries: Dr Receiving Inspection ₹{{amountsh}} / Cr GR/IR (AP Accrual) ₹{{amountsh}}; then Dr Inventory ₹{{amountsh}} / Cr Receiving Inspection ₹{{amountsh}}. {{supplier}} is not yet a creditor: GR/IR is the temporary holding account until the bill arrives."
+    ca: "At month end GR/IR should hold only goods received and not yet billed."
+  p2p-role-ap:
+    do: "Open your name and choose AP Accountant."
+    short: "You become {{apclerk}} (AP Accountant), who enters {{supplier}}'s bill. No entry yet."
+    full: "You switch to the AP Accountant role, {{apclerk}}. This person enters the supplier's bill, and the system checks it against the order {{po}} and the receipt {{rcpt}} (3-way match). Nothing is posted until the bill is saved."
+    ca: "2-way is order + bill. 3-way adds the receipt. 4-way adds quality acceptance."
+  p2p-invoice:
+    do: "Click Create the matching bill for {{po}}."
+    short: "{{apclerk}} enters {{invno}} = ₹{{totalsh}} (₹{{amountsh}} + IGST ₹{{igstsh}}); 3-way match passes. Dr GR/IR / Dr Input IGST / Cr AP."
+    full: "{{apclerk}} enters bill {{invno}} from {{supplier}}: {{qty}} {{itemdesc}}s @ ₹{{pricec}} = ₹{{amountsh}} + IGST 18% ₹{{igstsh}} (Mumbai to Rajkot is interstate) = ₹{{totalsh}}. Order {{po}}, receipt {{rcpt}} and bill agree, so the 3-way match passes and the bill is Validated. Entry: Dr GR/IR ₹{{amountsh}}, Dr Input IGST ₹{{igstsh}}, Cr Accounts Payable ₹{{totalsh}}. Now we owe {{supplier}}."
+    ca: "A bill for more than was received must stay on hold. Claim input GST only on a valid tax invoice for goods received."
+  p2p-role-cashier:
+    do: "Open your name and choose Cashier."
+    short: "You become {{cashier}} (Cashier). Nothing is posted until you pay."
+    full: "You switch to the Cashier role, {{cashier}}. The person who typed the bill ({{apclerk}}) must not also pay it. Bill {{invno}} (₹{{totalsh}}) is Validated and waiting. Nothing is posted until you pay."
+    ca: "Shadow Traders was paid with no order and no receipt. That is the bad example."
+  p2p-pay:
+    do: "Click Pay the matched bill {{invno}}."
+    short: "{{cashier}} pays {{supplier}} ₹{{totalsh}} as {{payno}}. Dr Accounts Payable / Cr Bank."
+    full: "{{cashier}} pays {{supplier}} ₹{{totalsh}} by {{method}} from {{bank}} as payment {{payno}}; bill {{invno}} goes Validated -> Paid. Entry: Dr Accounts Payable ₹{{totalsh}} / Cr Bank ₹{{totalsh}}. The supplier is no longer a creditor and cash has left the bank. The cashier is not the person who entered the bill."
+    ca: "Paying a held or unmatched bill is a serious lapse."
+  p2p-done:
+    do: "Read the recap, then click Next."
+    short: "Nothing new is posted. Net effect: Dr Inventory ₹{{amountsh}}, Dr Input IGST ₹{{igstsh}}, Cr Bank ₹{{totalsh}}."
+    full: "Nothing new is posted. You asked ({{req}}), got approval, ordered ({{po}}), got approval again, received ({{rcpt}}), matched the bill ({{invno}}) and paid ({{payno}}). Net effect for {{company}}: Dr Inventory ₹{{amountsh}}, Dr Input IGST ₹{{igstsh}}, Cr Bank ₹{{totalsh}}."
+    ca: "Transfer to GL is how these subledger lines become the trial balance."
+
+  # ---------------- Lab 2: sell and collect ----------------
+  o2c-so:
+    do: "Click Submit on the order for {{o2c_customer}}: {{o2c_qty}} {{o2c_item}}s @ ₹{{o2c_price}}."
+    short: "Order {{o2c_so}} for ₹{{o2c_amount}} is accepted: Draft -> Awaiting Shipping. No entry: an order is not a sale."
+    full: "The order {{o2c_so}} is created for {{o2c_customer}} ({{o2c_custplace}}): {{o2c_qty}} {{o2c_item}}s @ ₹{{o2c_price}} = ₹{{o2c_amount}}, terms Immediate. The credit check passes (limit ₹{{o2c_limit}}), so the status goes Draft -> Awaiting Shipping instead of On Hold. No accounting entry: we accepted the order but have not earned revenue, because nothing has been delivered."
+    ca: "Credit check stops a sale the customer may not pay. Ind AS 115 needs transfer of control, not an order."
+  o2c-pick:
+    do: "Click Release Pick on order {{o2c_so}}."
+    short: "The warehouse picks {{o2c_qty}} {{o2c_item}}s; shipment {{o2c_ship}} is Staged. No entry: stock is only reserved."
+    full: "The warehouse picks {{o2c_qty}} {{o2c_item}}s for {{o2c_so}} and stages shipment {{o2c_ship}}; the order status goes Awaiting Shipping -> Picked. The laptops are packed but not yet with the carrier, and stock on hand does not fall yet. No accounting entry: picking is not a sale."
+    ca: "Pick records are evidence when you test dispatch later."
+  o2c-ship:
+    do: "Click Ship Confirm on shipment {{o2c_ship}}."
+    short: "{{o2c_customer}} gets the laptops; invoice {{o2c_inv}} = ₹{{o2c_gross}}. Revenue and cost both post."
+    full: "Shipment {{o2c_ship}} is confirmed and invoice {{o2c_inv}} is raised to {{o2c_customer}}: ₹{{o2c_amount}} + CGST ₹{{o2c_cgst}} + SGST ₹{{o2c_sgst}} (same state, Gujarat) = ₹{{o2c_gross}}; status Staged -> Confirmed, due immediately. Entries: Dr Accounts Receivable ₹{{o2c_gross}}, Cr Sales ₹{{o2c_amount}}, Cr Output CGST ₹{{o2c_cgst}}, Cr Output SGST ₹{{o2c_sgst}}; and Dr Cost of Goods Sold ₹{{o2c_cogs}} ({{o2c_qty}} × ₹{{o2c_cost_unit}}), Cr Inventory ₹{{o2c_cogs}}. Control has passed, so revenue is recognised now."
+    ca: "Invoice date alone does not prove the period. Dispatch, packing slip and bill of lading do."
+  o2c-look:
+    do: "Look at the new bill {{o2c_inv}} and its due date, then click Next."
+    short: "Nothing new is posted. The bill {{o2c_inv}} is due now because Mehta's term is Immediate."
+    full: "Nothing new is posted; the entry was made at shipment. You read bill {{o2c_inv}}: ₹{{o2c_gross}} for {{o2c_customer}}, due immediately because the term is Immediate (older bills use Net 30, due 30 days after the invoice date). Do not treat the unapplied ₹{{o2c_unapplied_amt}} as if it had cleared this bill."
+    ca: "A wrong due date makes aging, and the provision for doubtful debts, wrong."
+  o2c-cash:
+    do: "Click Apply receipt to my invoice ({{o2c_inv}})."
+    short: "{{o2c_customer}} pays ₹{{o2c_gross}} as {{o2c_rcpt}}; {{o2c_inv}} closes. Dr Bank / Cr Accounts Receivable."
+    full: "Receipt {{o2c_rcpt}} for ₹{{o2c_gross}} from {{o2c_customer}} is applied in full to invoice {{o2c_inv}}, which closes (balance due ₹0). Entry: Dr Bank ₹{{o2c_gross}} / Cr Accounts Receivable ₹{{o2c_gross}}. Cash is in and the customer balance is gone."
+    ca: "Apply the receipt to the right bill. An unapplied receipt does not reduce the debtor."
+  o2c-unapplied:
+    do: "Find the highlighted receipt {{o2c_unapplied}} (Unapplied), then click Next."
+    short: "Nothing new is posted. {{o2c_unapplied}} (₹{{o2c_unapplied_amt}}) is cash that closed no bill."
+    full: "Nothing new is posted. Receipt {{o2c_unapplied}} is ₹{{o2c_unapplied_amt}} from {{o2c_customer}} by NEFT and was never applied to a bill, so the customer's invoices are still open for the full amount. Its entry already exists: Dr Bank ₹{{o2c_unapplied_amt}} / Cr Unapplied Customer Receipts ₹{{o2c_unapplied_amt}}; Accounts Receivable did not change."
+    ca: "If you treat unapplied cash as collected debtors, debtors and cash are both wrong."
+  o2c-bank:
+    do: "Click Match on the ₹{{o2c_unapplied_amt}} {{o2c_customer}} line."
+    short: "Bank line {{o2c_bank_line}} (₹{{o2c_unapplied_amt}}) is matched to {{o2c_unapplied}}. No new entry."
+    full: "Bank statement line {{o2c_bank_line}} (NEFT from {{o2c_customer}}, ₹{{o2c_unapplied_amt}}) is matched to receipt {{o2c_unapplied}}. No new entry: the receipt was already booked Dr Bank / Cr Unapplied receipts. Matching only agrees the bank statement to the books."
+    ca: "Unmatched bank credits may be missing receipts, or money that is not ours."
+  o2c-done:
+    do: "Read the recap, then click Next."
+    short: "Nothing new is posted. Profit on the {{o2c_qty}} laptops before GST: ₹{{o2c_amount}} - ₹{{o2c_cogs}} = ₹{{o2c_profit}}."
+    full: "Nothing new is posted. You ordered ({{o2c_so}}), picked ({{o2c_ship}}), shipped (invoice {{o2c_inv}}), collected ({{o2c_rcpt}}) and agreed the bank line. Profit on the {{o2c_qty}} laptops before GST = sales ₹{{o2c_amount}} - cost ₹{{o2c_cogs}} = ₹{{o2c_profit}}. The ₹{{o2c_cgst}} + ₹{{o2c_sgst}} GST is collected for the government and is not profit."
+    ca: "Cut-off: goods shipped in April must not be counted as March sales."
+
+  # ---------------- Lab 3: the books ----------------
+  gl-balances:
+    do: "Read the account list, then click Next."
+    short: "No new entry. Inventory, GR/IR, Accounts Payable and Accounts Receivable show every lab entry."
+    full: "No new entry. Each account shows opening balance, debits, credits and balance now. Inventory rose by ₹{{amountsh}} when {{rcpt}} was received and fell by ₹{{o2c_cogs}} when the laptops shipped; GR/IR was cleared by {{invno}}; Accounts Payable was raised ₹{{totalsh}} and paid by {{payno}}; Accounts Receivable shows {{o2c_inv}}."
+    ca: "Detail balances are the bridge from the subledger to the trial balance."
+  gl-journals:
+    do: "Look at the journals (each one balances), then click Next."
+    short: "No new entry. Every journal has equal debits and credits."
+    full: "No new entry. Each journal is a balanced Dr and Cr. Find the chair receipt ({{rcpt}}, ₹{{amountsh}}), the chair bill ({{invno}}, ₹{{totalsh}}), the laptop sale ({{o2c_inv}}, ₹{{o2c_gross}}) and the laptop cost (₹{{o2c_cogs}}). The subledgers create these automatically; a manual journal is what auditors test for window dressing."
+    ca: "A manual journal near the year end needs a voucher."
+  gl-tb:
+    do: "Click View Output on the Trial Balance."
+    short: "No new entry. Total debits equal total credits, so the books balance."
+    full: "No new entry. The Trial Balance lists every account for {{ledger}}. Total debits must equal total credits; the green books-balance line confirms it. This list is where the financial statements start."
+    ca: "A trial balance that does not balance cannot support an audit opinion. Agree GR/IR and creditors to the subledger."
+  gl-age:
+    do: "Click View Output on the Supplier Balance Aging report."
+    short: "No new entry. {{supplier}} has one bill in each age bucket: ₹10,000, ₹20,000, ₹30,000, ₹40,000."
+    full: "No new entry. The report counts unpaid supplier bills by age from the due date: 0-30, 30-60, 60-90 and 90+ days. {{supplier}} has one bill in each bucket: ₹10,000, ₹20,000, ₹30,000 and ₹40,000. Old unpaid bills may be disputed, or may need paying before supply stops."
+    ca: "The same idea is used for customer aging and for doubtful debts."
+  gl-done:
+    do: "Read the recap, then click Next for the audit lab."
+    short: "Nothing is posted. Reports are how a CA reads the ERP."
+    full: "Nothing is posted. You can now read balances, journals, a balanced trial balance and supplier aging. Lab 4 uses these skills on audit cases. No accounting entry: reports only read the ledger."
+    ca: "Export to Excel when you want to test a whole population."
+
+  # ---------------- Lab 4: audit ----------------
+  aud-trail:
+    do: "Read the audit list, then click Next."
+    short: "No new entry. Fusion records who created, changed or deleted each record, old value and new."
+    full: "No new entry. The audit list shows who created, changed or deleted a record, with the old and the new value, for example the status changes of {{req}} and {{po}} in this class. It supports the audit-trail rule under the Companies Act, 2013."
+    ca: "If the trail can be switched off, the control is weak."
+  aud-91:
+    do: "Click Show item movement for {{pap_item}}."
+    short: "No new entry. Ordered {{pap_ordered}}, received {{pap_received}}, billed {{pap_ordered}}, {{pap_writeoff_qty}} written off: stock and ledger differ by ₹{{pap_writeoff_value}}."
+    full: "No new entry. Item Movement for {{pap_item}} from {{pap_supplier}} compares order {{pap_po}} ({{pap_ordered}} reams @ ₹{{pap_rate}}), receipt {{pap_grn}} ({{pap_received}} reams, Dr Inventory ₹{{pap_recv_value}} / Cr GR/IR ₹{{pap_recv_value}}), bill {{pap_bill}} ({{pap_ordered}} reams, ₹{{pap_billed_total}}, On Hold so not in the ledger) and a write-off of {{pap_writeoff_qty}} reams (₹{{pap_writeoff_value}}) with no second approval. Stock value and the inventory account differ by ₹{{pap_writeoff_value}}."
+    ca: "Do not pay {{pap_bill}}. Ask for the missing {{pap_ordered}} - {{pap_received}} = 20 reams or a corrected bill."
+  aud-92:
+    do: "Click to open the packing slip and bill of lading."
+    short: "No new entry. The shipping papers show what left the warehouse, who carried it and when."
+    full: "No new entry. You open the packing slip and bill of lading for the laptops shipped to {{o2c_customer}}. Also notice Mehta's 10% discount, Shah Stores' overdue bills and Desai Traders in Maharashtra (IGST, not CGST and SGST). Revenue follows Ind AS 115 when control passes."
+    ca: "Test discounts, tax by place of supply, credit limits, overdue aging and dispatch papers."
+  aud-lmn:
+    do: "Read the access table, then click I have reviewed this."
+    short: "No entry in {{company}}'s books. Company LMN's case is about user access, not posting."
+    full: "No entry in {{company}}'s books. Company LMN sells clothes. You read its access table: a store manager who can write off stock and approve the write-off can hide theft, and a buyer who can approve above the limit can commit the company alone. This case is about access, not about posting."
+    ca: "Separate the roles, set approval limits, and review who released a hold or a write-off."
+  aud-done:
+    do: "Click Finish."
+    short: "Nothing is posted. You can buy, sell, read the books and start an audit."
+    full: "Nothing is posted. You finished all four labs. Chairs: stock and IGST in, bank out (₹{{totalsh}}). Laptops: debtor, sales and GST out, cost out of stock, then bank in (₹{{o2c_gross}}). Ask one student to state the chair entries and one to state the laptop entries."
+    ca: "Keep maker and checker apart. That single habit prevents most of the cases in this course."

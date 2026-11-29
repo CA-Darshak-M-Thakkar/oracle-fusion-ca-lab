@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, GraduationCap, RotateCcw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GraduationCap, Info, RotateCcw, X } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import { LAB_META, STEPS, stepIndex } from '../../guide/curriculum';
 import { AssistFeatures, AssistStyle } from '../../guide/assist';
@@ -47,6 +47,10 @@ function sameBox<T extends Record<string, number>>(prev: T | null, next: T) {
 }
 
 const PRESENTER_KEY = 'oracle_fusion_presenter';
+export const EXPLAIN_KEY = 'oracle_fusion_explain';
+type ExplainMode = 'short' | 'full';
+/** Pause after a correct click, so the student sees the result before the next Do this. */
+const ADVANCE_MS = 700;
 const WIDE_QUERY = '(min-width: 1100px)';
 
 export const GuideProvider: React.FC<{
@@ -64,7 +68,28 @@ export const GuideProvider: React.FC<{
 }> = ({ children, fontScale, onFont, dark, onToggleTheme, assist, onAssist, features, onFeatures, voiceNotice, onVoiceNotice }) => {
   const { isSignedIn, currentUser, navigate, currentRoute, selectedId, resetDemoData } = useERP();
   const [index, setIndex] = useState(() => stepIndex(parseHash()?.stepId));
-  const [phase, setPhase] = useState<'act' | 'bubble'>('act');
+  const [phase, setPhase] = useState<'act' | 'done'>('act');
+  const [explain, setExplainState] = useState<ExplainMode>(() => {
+    try {
+      return localStorage.getItem(EXPLAIN_KEY) === 'short' ? 'short' : 'full';
+    } catch {
+      return 'full';
+    }
+  });
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const advanceTimer = useRef<number | null>(null);
+  const forwardRef = useRef(false);
+  const advanceRef = useRef<() => void>(() => undefined);
+  const explainRef = useRef<ExplainMode>('full');
+  const setExplain = (mode: ExplainMode) => {
+    setExplainState(mode);
+    try {
+      localStorage.setItem(EXPLAIN_KEY, mode);
+    } catch {
+      /* ignore */
+    }
+  };
   const [freeExplore, setFreeExplore] = useState(false);
   const [teacherOpen, setTeacherOpen] = useState(false);
   const [wide, setWide] = useState(true);
@@ -81,6 +106,7 @@ export const GuideProvider: React.FC<{
   const calloutRef = useRef<HTMLDivElement>(null);
   const presenterRef = useRef<HTMLElement>(null);
   const step = STEPS[index];
+  explainRef.current = explain;
   const isTeacher = !!currentUser.isTeacher;
 
   useEffect(() => {
@@ -105,6 +131,28 @@ export const GuideProvider: React.FC<{
     if (isTeacher) localStorage.setItem(PRESENTER_KEY, open ? 'open' : 'closed');
   };
 
+  const scheduleAdvance = () => {
+    if (advanceTimer.current != null) return;
+    setPhase('done');
+    advanceTimer.current = window.setTimeout(() => {
+      advanceTimer.current = null;
+      advanceRef.current();
+    }, ADVANCE_MS);
+  };
+
+  useEffect(() => {
+    if (advanceTimer.current != null) {
+      window.clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
+    setInfoOpen(false);
+    setFinished(false);
+  }, [index]);
+
+  useEffect(() => () => {
+    if (advanceTimer.current != null) window.clearTimeout(advanceTimer.current);
+  }, []);
+
   useEffect(() => {
     const onReset = () => {
       setIndex(0);
@@ -117,15 +165,15 @@ export const GuideProvider: React.FC<{
   useEffect(() => {
     const onEvt = (e: Event) => {
       const name = (e as CustomEvent<string>).detail;
-      if (name === step.completeOn) setPhase('bubble');
+      if (name === step.completeOn && name !== 'next') scheduleAdvance();
     };
     window.addEventListener('fusion-guide', onEvt as EventListener);
     return () => window.removeEventListener('fusion-guide', onEvt as EventListener);
   }, [step.completeOn, index]);
 
   useEffect(() => {
-    if (step.completeOn.startsWith('role-') && currentUser.roleId === step.completeOn.slice(5)) {
-      setPhase('bubble');
+    if (forwardRef.current && step.completeOn.startsWith('role-') && currentUser.roleId === step.completeOn.slice(5)) {
+      scheduleAdvance();
     }
   }, [index, currentUser.roleId, step.completeOn]);
 
@@ -185,7 +233,7 @@ export const GuideProvider: React.FC<{
         const r = el.getBoundingClientRect();
         const inMenu = !!el.closest('header');
         const inView = r.top >= lessonBottom - 1 && r.bottom <= barTop - 1 && r.left >= 0 && r.right <= window.innerWidth;
-        if (!inView && inMenu) window.scrollTo({ top: 0, left: 0 });
+        if (!inView && inMenu && r.top < lessonBottom) window.scrollTo({ top: 0, left: 0 });
         else if (!inView) el.scrollIntoView({ block: 'center', inline: 'nearest' });
         setRect(el.getBoundingClientRect());
       }
@@ -201,13 +249,14 @@ export const GuideProvider: React.FC<{
 
       const card = calloutRef.current;
       const target = el?.getBoundingClientRect();
-      if (card && phase === 'act' && assist !== 'off') {
+      if (card && assist !== 'off') {
         const notes = presenterRef.current?.getBoundingClientRect();
         const notesInColumn = !!notes && notes.width > 2 && notes.left < boundsRight - 12 && notes.right > boundsLeft + 12;
-        const roomTop = notesInColumn ? notes!.bottom + margin : margin;
+        const lessonBottom = lessonRef.current?.getBoundingClientRect().bottom ?? 0;
+        const roomTop = Math.max(notesInColumn ? notes!.bottom + margin : margin, lessonBottom + margin);
         const gap = barTop - margin - roomTop;
         const available = Math.max(72, gap);
-        const maxWidth = Math.max(160, Math.min(boundsRight - boundsLeft, 24 * rootPx));
+        const maxWidth = Math.max(160, Math.min(boundsRight - boundsLeft, (explainRef.current === 'full' ? 32 : 28) * rootPx));
         card.style.maxWidth = `${maxWidth}px`;
         card.style.maxHeight = `${available}px`;
         const height = Math.max(card.offsetHeight, 110);
@@ -247,7 +296,53 @@ export const GuideProvider: React.FC<{
         if (left + width > boundsRight) left = Math.max(boundsLeft, boundsRight - width);
         const limit = Math.min(barTop, window.innerHeight) - margin;
         if (top + fittedHeight > limit) top = Math.max(margin, limit - fittedHeight);
-        const nextCallout = { top, left, maxWidth: width, maxHeight: available };
+        let maxHeight = available;
+        if (target && !targetInBar) {
+          const pad = 6;
+          const hits = (t0: number, l0: number, h0: number) =>
+            !(l0 + width <= target.left - pad || l0 >= target.right + pad || t0 + h0 <= target.top - pad || t0 >= target.bottom + pad);
+          if (hits(top, left, fittedHeight)) {
+            const aboveRoom = target.top - pad - margin - roomTop;
+            const belowRoom = limit - (target.bottom + pad + margin);
+            const clampLeft = (l0: number) => Math.min(Math.max(boundsLeft, l0), Math.max(boundsLeft, boundsRight - width));
+            if (aboveRoom < fittedHeight && belowRoom < fittedHeight) {
+              // No room above or below the control: bring the control up so the card fits under it.
+              const delta = target.top - (roomTop + margin + pad);
+              if (delta > 6) window.scrollBy({ top: delta, left: 0, behavior: 'instant' as ScrollBehavior });
+            }
+            if (aboveRoom >= fittedHeight) {
+              top = target.top - pad - fittedHeight;
+              left = clampLeft(left);
+            } else if (belowRoom >= fittedHeight) {
+              top = target.bottom + pad;
+              left = clampLeft(left);
+            } else if (aboveRoom >= belowRoom && aboveRoom > 72) {
+              maxHeight = aboveRoom;
+              top = roomTop;
+            } else if (belowRoom > 72) {
+              maxHeight = belowRoom;
+              top = target.bottom + pad;
+            }
+            if (hits(top, left, Math.min(fittedHeight, maxHeight))) {
+              // Last resort: put the card beside the control, using the width that is free there.
+              const leftRoom = target.left - pad - margin - boundsLeft;
+              const rightRoom = boundsRight - (target.right + pad + margin);
+              if (leftRoom >= 240 && leftRoom >= rightRoom) {
+                left = boundsLeft;
+                width = Math.min(width, leftRoom);
+              } else if (rightRoom >= 240) {
+                left = target.right + pad + margin;
+                width = Math.min(width, rightRoom);
+              }
+              top = Math.max(roomTop, Math.min(target.top, limit - Math.min(fittedHeight, available)));
+              maxHeight = Math.max(72, Math.min(available, limit - top));
+            }
+          }
+        }
+        const nextCallout = { top, left, maxWidth: width, maxHeight };
+        // the measuring above wrote to the element directly; leave it in the state we computed
+        card.style.maxWidth = `${width}px`;
+        card.style.maxHeight = `${maxHeight}px`;
         setCalloutPos((prev) => (sameBox(prev, nextCallout) ? prev : nextCallout));
       }
     };
@@ -260,9 +355,10 @@ export const GuideProvider: React.FC<{
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [index, phase, isSignedIn, currentRoute, step.coach, teacherOpen, assist]);
+  }, [index, phase, isSignedIn, currentRoute, step.coach, teacherOpen, assist, explain, infoOpen]);
 
-  const goTo = (i: number) => {
+  const goTo = (i: number, forward = false) => {
+    forwardRef.current = forward;
     const next = Math.max(0, Math.min(STEPS.length - 1, i));
     const target = STEPS[next];
     setIndex(next);
@@ -278,6 +374,15 @@ export const GuideProvider: React.FC<{
     history.replaceState(null, '', formatHash(target.route, keepId, target.id));
   };
 
+  advanceRef.current = () => {
+    if (index >= STEPS.length - 1) {
+      setPhase('act');
+      setFinished(true);
+      return;
+    }
+    goTo(index + 1, true);
+  };
+
   if (!isSignedIn) {
     return <GuideCtx.Provider value={{ stepId: step.id, index, isTeacher: false }}>{children}</GuideCtx.Provider>;
   }
@@ -285,14 +390,15 @@ export const GuideProvider: React.FC<{
   const moduleSteps = STEPS.filter((s) => s.moduleId === step.moduleId);
   const modulePos = moduleSteps.findIndex((s) => s.id === step.id) + 1;
   const labPos = LAB_META.findIndex((m) => m.id === step.moduleId) + 1;
-  const coachCopy = targetId === 'switch-to-fusion'
+  const ebsHint = targetId === 'switch-to-fusion';
+  const coachCopy = ebsHint
     ? 'This is the older EBS screen. Press Switch to Oracle Fusion Cloud UI to come back to the lesson.'
-    : step.coachText;
+    : step.preview.do;
 
   const lessonBar = (
       <div ref={lessonRef} className="sticky top-0 z-40 border-b border-sky-700 bg-slate-950 text-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="mx-auto max-w-6xl px-4 py-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-[12rem] flex-1">
               <div className="text-base font-semibold text-sky-300">
                 Module {labPos} of {LAB_META.length} · Step {modulePos} of {moduleSteps.length}
@@ -311,6 +417,21 @@ export const GuideProvider: React.FC<{
                 onFeatures={onFeatures}
                 voiceNotice={voiceNotice}
               />
+              <div data-testid="explain-switch" data-assist-ui role="group" aria-label="Explanations" className="inline-flex items-center gap-1 rounded-md border border-slate-500 px-1.5 py-0.5">
+                <span className="text-base text-slate-200">Explanations</span>
+                {(['short', 'full'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    data-testid={`explain-${mode}`}
+                    aria-pressed={explain === mode}
+                    onClick={() => setExplain(mode)}
+                    className={`rounded px-2 py-0.5 text-base font-semibold ${explain === mode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-100'}`}
+                  >
+                    {mode === 'short' ? 'Short' : 'Full'}
+                  </button>
+                ))}
+              </div>
               {isTeacher && (
                 <button
                   type="button"
@@ -323,7 +444,7 @@ export const GuideProvider: React.FC<{
               )}
             </div>
           </div>
-          <p data-testid="step-plain" className="mt-2 max-w-4xl text-lg leading-snug text-slate-100">{step.plain}</p>
+          <p data-testid="step-plain" className="mt-1 max-w-4xl text-lg leading-snug text-slate-100">{step.plain}</p>
         </div>
       </div>
   );
@@ -501,22 +622,63 @@ export const GuideProvider: React.FC<{
           </svg>
         </div>
       )}
-      {phase === 'act' && assist !== 'off' && (
+      {assist !== 'off' && (
         <div
           ref={calloutRef}
           data-testid="coach-callout"
-          className="pointer-events-none fixed z-[90] rounded-lg border-2 border-amber-300 bg-slate-950 px-4 py-3 text-amber-50 shadow-2xl"
+          data-assist-ui
+          data-explain={explain}
+          data-phase={phase}
+          className="fixed z-[90] rounded-lg border-2 border-amber-300 bg-slate-950 px-4 py-3 text-amber-50 shadow-2xl"
           style={{
             top: calloutPos?.top ?? 8,
             left: calloutPos?.left ?? 8,
             maxWidth: calloutPos?.maxWidth ?? 320,
             maxHeight: calloutPos?.maxHeight ?? 240,
             overflow: 'auto',
+            // a reading step has no control to protect: let clicks pass through the card to the page
+            pointerEvents: rect && targetId !== 'guide-next' ? 'auto' : 'none',
             visibility: calloutPos ? 'visible' : 'hidden',
           }}
         >
-          <div className="text-base font-semibold text-amber-300">Do this</div>
-          <p className="mt-1 text-lg leading-snug">{coachCopy}</p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-base font-semibold text-amber-300">{phase === 'done' ? '✓ Done. Next step coming up' : 'Do this'}</div>
+            {!ebsHint && (
+              <button
+                type="button"
+                data-testid="coach-info"
+                aria-expanded={infoOpen}
+                aria-label="Full explanation: what you did, why, the entry, the CA point"
+                title="Full explanation"
+                style={{ pointerEvents: 'auto' }}
+                onClick={() => setInfoOpen((v) => !v)}
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-amber-300 ${infoOpen ? 'bg-amber-300 text-slate-950' : 'text-amber-300'}`}
+              >
+                <Info className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+          <p data-testid="coach-do" className="mt-1 text-xl font-semibold leading-snug">{coachCopy}</p>
+          {!ebsHint && (
+            <>
+              <p data-testid="coach-will" className="mt-2 text-lg leading-snug text-slate-100">
+                <span className="font-semibold text-amber-300">What will happen. </span>
+                {explain === 'full' ? step.preview.full : step.preview.short}
+              </p>
+              <p data-testid="coach-ca" className="mt-2 text-lg leading-snug text-sky-200">
+                <span className="font-semibold text-sky-300">CA point. </span>
+                {step.preview.ca}
+              </p>
+              {infoOpen && (
+                <div data-testid="coach-info-panel" style={{ pointerEvents: 'auto' }} className="mt-3 space-y-2 border-t border-amber-300/60 pt-3 text-lg leading-snug text-slate-100">
+                  <p><strong className="text-amber-300">What you did. </strong>{step.bubble.did}</p>
+                  <p><strong className="text-amber-300">Why a business does it. </strong>{step.bubble.why}</p>
+                  <p><strong className="text-amber-300">The entry. </strong>{step.bubble.entry}</p>
+                  <p><strong className="text-amber-300">The CA point. </strong>{step.bubble.ca}</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
       <AssistExtras
@@ -542,29 +704,6 @@ export const GuideProvider: React.FC<{
           Not this one - look for the arrow
         </div>
       )}
-      {phase === 'bubble' && (
-        <div
-          className="fixed bottom-0 top-0 z-[110] flex items-end justify-center bg-black/50 p-4 sm:items-center"
-          style={{ left: stage.left, width: stage.width || '100%' }}
-        >
-          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-amber-300 bg-slate-950 p-5 text-slate-50 shadow-2xl">
-            <div className="text-base font-semibold uppercase tracking-wide text-amber-300">What just happened</div>
-            <h3 className="mt-1 text-2xl font-semibold">{step.title}</h3>
-            <p className="mt-3 text-lg leading-snug"><strong>What you did. </strong>{step.bubble.did}</p>
-            <p className="mt-2 text-lg leading-snug"><strong>Why a business does it. </strong>{step.bubble.why}</p>
-            <p className="mt-2 text-lg leading-snug"><strong>The entry. </strong>{step.bubble.entry}</p>
-            <p className="mt-2 text-lg leading-snug"><strong>The CA point. </strong>{step.bubble.ca}</p>
-            <button
-              type="button"
-              data-coach="bubble-next"
-              onClick={() => (index >= STEPS.length - 1 ? setPhase('act') : goTo(index + 1))}
-              className="mt-4 w-full rounded-md bg-amber-400 px-4 py-3 text-xl font-semibold text-slate-950"
-            >
-              Got it — Next step
-            </button>
-          </div>
-        </div>
-      )}
       <div
         ref={bottomBarRef}
         data-testid="guide-bar"
@@ -579,21 +718,24 @@ export const GuideProvider: React.FC<{
         >
           <ChevronLeft className="h-6 w-6" /> Previous
         </button>
-        <div className="hidden text-center text-base text-slate-300 sm:block">{LAB_META.find((m) => m.id === step.moduleId)?.label}</div>
+        <div className="hidden text-center text-base text-slate-300 sm:block">
+          {finished ? <span data-testid="class-complete" className="text-lg font-semibold text-emerald-300">Class complete. The four labs are done.</span> : LAB_META.find((m) => m.id === step.moduleId)?.label}
+        </div>
         <button
           type="button"
           data-coach="guide-next"
           onClick={() => {
-            if (phase === 'act') {
-              if (step.completeOn === 'next') emitGuide('next');
-              setPhase('bubble');
-              return;
+            if (advanceTimer.current != null) {
+              window.clearTimeout(advanceTimer.current);
+              advanceTimer.current = null;
             }
-            if (index < STEPS.length - 1) goTo(index + 1);
+            if (step.completeOn === 'next') emitGuide('next');
+            advanceRef.current();
           }}
-          className="inline-flex items-center gap-2 rounded-md bg-amber-400 px-4 py-3 text-lg font-semibold text-slate-950"
+          disabled={finished}
+          className="inline-flex items-center gap-2 rounded-md bg-amber-400 px-4 py-3 text-lg font-semibold text-slate-950 disabled:opacity-40"
         >
-          Next <ChevronRight className="h-6 w-6" />
+          {index >= STEPS.length - 1 ? 'Finish' : 'Next'} <ChevronRight className="h-6 w-6" />
         </button>
       </div>
         </>,

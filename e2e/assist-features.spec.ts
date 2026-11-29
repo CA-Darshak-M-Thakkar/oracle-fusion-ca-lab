@@ -64,11 +64,9 @@ test('new assist guides on day 0 and all four labs', async ({ page }) => {
   await page.locator('[data-coach="guide-next"]').click();
   await expect(page.getByTestId('assist-ripple')).toBeVisible();
   await expect(page.getByTestId('assist-tick')).toBeVisible();
-  await expect(page.getByTestId('assist-long-arrow')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/feature-ripple.png' });
-  await page.getByRole('button', { name: /Got it/ }).click();
-  await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
   await expect(page.getByTestId('step-title')).not.toHaveText('What is an ERP?');
+  await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
 
   for (const id of SAMPLE) {
     await page.getByTestId('teacher-jump').selectOption(id);
@@ -136,12 +134,11 @@ test('voice reads the step only when the speaker is on', async ({ page }) => {
   expect(((await speaks()).at(-1)?.text || '')).toContain('ઈઆરપી');
   const before = (await speaks()).length;
   await page.locator('[data-coach="guide-next"]').click();
-  await page.getByRole('button', { name: /Got it/ }).click();
   await expect.poll(async () => (await speaks()).length).toBeGreaterThan(before);
   await page.getByTestId('assist-speaker').click();
   const afterOff = (await speaks()).length;
   await page.locator('[data-coach="guide-next"]').click();
-  await page.getByRole('button', { name: /Got it/ }).click();
+  await page.waitForTimeout(300);
   expect(await speaks()).toHaveLength(afterOff);
 });
 

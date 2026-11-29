@@ -209,7 +209,7 @@ function cleanStoredUser(raw: UserProfile | undefined): UserProfile {
   };
 }
 
-/** Simple, predictable document numbers for teaching (REQ-101, PO-201, GRN-301, BILL-401, PAY-501): the first free number from the start value. Same numbers as p2p-source/data.yaml. */
+/** Simple, predictable document numbers for teaching (REQ-101, PO-201, GRN-301, BILL-401, PAY-501, and for Lab 2 SO-1003, SHIP-19, AR-105, RCPT-502): the first free number from the start value. Same numbers as p2p-source/data.yaml. */
 function simpleId(prefix: string, first: number, taken: string[]): string {
   let n = first;
   while (taken.includes(`${prefix}-${n}`)) n++;
@@ -905,7 +905,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }): SalesOrder => {
     const cust = customers.find((c) => c.name === data.customer) ?? customers[0];
     const item = items.find((i) => i.code === data.itemCode || i.description === data.itemCode) ?? items[0];
-    const soId = `SO-${Math.floor(2000 + Math.random() * 7000)}`;
+    const soId = simpleId('SO', 1003, salesOrders.map((s) => s.id));
     const total = data.quantity * data.unitPrice;
     const creditExceeded = total > cust.creditLimit;
     const so: SalesOrder = {
@@ -954,7 +954,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createPickWaveAndConfirm = (soId: string): Shipment | null => {
     const so = salesOrders.find((s) => s.id === soId);
     if (!so || so.status === 'On Hold') return null;
-    const shipId = `SHIP-${Math.floor(30 + Math.random() * 800)}`;
+    const shipId = simpleId('SHIP', 19, shipments.map((s) => s.id));
     const shipment: Shipment = {
       id: shipId,
       salesOrderId: so.id,
@@ -1015,7 +1015,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
     }
     const due = dueDateFrom(todayDate(), so?.paymentTerms || cust.paymentTerms);
-    const txId = `AR-${Math.floor(200 + Math.random() * 700)}`;
+    const txId = simpleId('AR', 105, arTransactions.map((x) => x.id));
     const arTx: ARTransaction = {
       id: txId,
       bu: COMPANY.bu,
@@ -1089,7 +1089,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createARReceipt = (data: { customer: string; receiptMethod: string; amount: number; applyToInvoiceId?: string }): ARReceipt => {
-    const rcptId = `RCPT-${Math.floor(600 + Math.random() * 300)}`;
+    const rcptId = simpleId('RCPT', 502, arReceipts.map((x) => x.id));
     let applied = 0;
     const appliedIds: string[] = [];
     if (data.applyToInvoiceId) {

@@ -45,19 +45,21 @@ test('tour search term returns at least one result in the teaching dataset', () 
   expect(seedSearchHits('Zzqxnohit')).toHaveLength(0);
 });
 
-test('guided search completes only when the term finds something', async ({ page }) => {
+test('guided search moves on only when the term finds something', async ({ page }) => {
   await page.addInitScript(() => localStorage.clear());
   await signIn(page, 'teacher');
   await page.getByTestId('teacher-jump').selectOption('ori-search');
   await expect(page.getByTestId('step-title')).toHaveText('Search');
-  await expect(page.getByText(/Type the word Chair/)).toBeVisible();
+  await expect(page.getByTestId('coach-do')).toContainText('type Chair');
 
   const box = page.getByPlaceholder(/Search modules/i);
   await box.fill('Zzqxnohit');
   await expect(page.getByText('No matching Oracle Fusion tasks or records')).toBeVisible();
-  await expect(page.getByText('What just happened')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('step-title')).toHaveText('Search');
 
   await box.fill(TOUR_SEARCH_TERM);
   await expect(page.getByText(/Office Chair/i).first()).toBeVisible();
-  await expect(page.getByText('What just happened')).toBeVisible();
+  await expect(page.getByTestId('step-title')).toHaveText('Things to Finish', { timeout: 5000 });
+  await expect(page.getByText('What just happened')).toHaveCount(0);
 });
