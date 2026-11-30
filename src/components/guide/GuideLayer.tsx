@@ -732,7 +732,7 @@ export const GuideProvider: React.FC<{
         </>
       )}
       {wrongToast > 0 && features.feedback && (
-        <div data-testid="assist-wrong-toast" className="pointer-events-none fixed left-3 z-[122] max-w-sm rounded-lg bg-amber-300 px-4 py-3 text-xl font-bold text-slate-950 shadow-2xl" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
+        <div data-testid="assist-wrong-toast" className="pointer-events-none fixed right-3 z-[122] max-w-sm rounded-lg bg-amber-300 px-4 py-3 text-xl font-bold text-slate-950 shadow-2xl" style={{ bottom: 'calc(var(--guide-dock-h, 140px) + 12px)' }}>
           Not this one - look for the arrow
         </div>
       )}

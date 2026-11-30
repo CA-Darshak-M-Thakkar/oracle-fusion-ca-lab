@@ -336,9 +336,18 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const showToast = useCallback((type: ToastMessage['type'], title: string, message: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev, { id, type, title, message }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 5000);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3000);
   }, []);
   const dismissToast = useCallback((id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
+
+  useEffect(() => {
+    const onTestToast = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: ToastMessage['type']; title?: string; message?: string }>).detail || {};
+      showToast(detail.type || 'info', detail.title || 'Note', detail.message || 'Check placement');
+    };
+    window.addEventListener('fusion-test-toast', onTestToast);
+    return () => window.removeEventListener('fusion-test-toast', onTestToast);
+  }, [showToast]);
 
   const addAuditLog = useCallback(
     (product: string, eventType: AuditLog['eventType'], businessObject: string, recordId: string, description: string, oldValue?: string, newValue?: string) => {

@@ -257,7 +257,7 @@ export const RequisitionsModule: React.FC = () => {
       return (
         <ModuleFrame title="Edit Requisition" route="edit_requisition" caConceptTitle="Requisition" caConceptBody="A request is numbered REQ-101 when the cart is saved. Submit sends it for approval.">
           <div className="oracle-panel p-6 text-[15px] leading-relaxed">
-            <p>Save the cart first. 10 Office Chairs × ₹5,000 from Sharma Traders is numbered REQ-101 when you review it. Press Submit to send that request for approval. You cannot approve it yourself.</p>
+            <p>Save the cart first. 10 Office Chairs × ₹5,000 from Sharma Traders is numbered REQ-101 when you review it. Press Submit to send it, then press Approve. You cannot approve it yourself.</p>
           </div>
         </ModuleFrame>
       );

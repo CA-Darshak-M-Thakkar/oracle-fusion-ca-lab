@@ -282,6 +282,33 @@ html.dark-theme .text-\[\#00688C\] {
   color: #38BDF8 !important;
 }
 
+input.search-input,
+html.dark-theme input.search-input,
+html.light-theme input.search-input {
+  background-color: #ffffff !important;
+  color: #161513 !important;
+  -webkit-text-fill-color: #161513 !important;
+  caret-color: #161513;
+}
+input.search-input::placeholder,
+html.dark-theme input.search-input::placeholder,
+html.light-theme input.search-input::placeholder {
+  color: #3E4C59 !important;
+  -webkit-text-fill-color: #3E4C59 !important;
+  opacity: 1;
+}
+.search-screen-result,
+html.dark-theme .search-screen-result,
+html.light-theme .search-screen-result {
+  background-color: #ffffff !important;
+  color: #0F172A !important;
+}
+.search-result-line,
+html.dark-theme .search-result-line,
+html.light-theme .search-result-line {
+  color: #0C4A6E !important;
+}
+
 @media print {
   .no-print {
     display: none !important;

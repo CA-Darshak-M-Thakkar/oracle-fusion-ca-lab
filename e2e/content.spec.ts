@@ -69,6 +69,25 @@ test('every step’s screen agrees with the instruction', async ({ page }, info)
   for (const step of STEPS) {
     await goHash(page, `${step.route}|step=${step.id}`);
     await expect(page.getByTestId('step-title')).toHaveText(step.title);
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('fusion-test-toast', { detail: { type: 'info', title: 'Note', message: 'Placement check' } }));
+    });
+    await expect(page.getByTestId('app-toast')).toBeVisible();
+    const covered = await page.evaluate(() => {
+      const toast = document.querySelector('[data-testid="app-toast"]')?.getBoundingClientRect();
+      if (!toast) return 'no toast';
+      const hits = (sel: string) => {
+        const box = document.querySelector(sel)?.getBoundingClientRect();
+        if (!box || box.width < 2 || box.height < 2) return false;
+        return toast.left < box.right - 1 && toast.right > box.left + 1 && toast.top < box.bottom - 1 && toast.bottom > box.top + 1;
+      };
+      const blocked = ['[data-testid="search-screen-result"]', '[data-testid="step-title"]', '[data-testid="step-plain"]', '[data-testid="assist-layer"]', '[data-coach="global-search"]'].filter(hits);
+      return blocked.join(', ');
+    });
+    expect(covered, `${step.id} toast covers ${covered}`).toBe('');
+    while ((await page.getByTestId('app-toast').count()) > 0) {
+      await page.getByTestId('app-toast').getByRole('button', { name: 'Close' }).first().click();
+    }
     if (step.coach.some((id) => id.startsWith('role-'))) {
       if ((await page.locator('[data-coach^="role-"]').count()) === 0) {
         await page.locator('[data-coach="user-menu"]').evaluate((el) => (el as HTMLElement).click());
@@ -88,7 +107,10 @@ test('every step’s screen agrees with the instruction', async ({ page }, info)
       await expect(panel).toContainText('24AABCA1234A1Z5');
       await expect(panel).not.toContainText('Printer');
       if (info.project.name === 'chromium') {
-        await page.screenshot({ path: 'test-results/ori-search-chair.png' });
+        await page.screenshot({ path: 'test-results/ori-search-chair-zoom1.png' });
+        await page.evaluate(() => { document.documentElement.style.zoom = '0.5'; });
+        await page.screenshot({ path: 'test-results/ori-search-chair-zoom0.5.png' });
+        await page.evaluate(() => { document.documentElement.style.zoom = '1'; });
       }
       await box.fill('');
       continue;
@@ -100,4 +122,39 @@ test('every step’s screen agrees with the instruction', async ({ page }, info)
     if (step.id === 'aud-91') expect(blob).not.toContain('Office Chair');
   }
   expect(Object.keys(ON_SCREEN)).toHaveLength(STEPS.length);
+});
+
+function contrastRatio(foreground: string, background: string) {
+  const channel = (value: number) => {
+    const v = value / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = (color: string) => {
+    const parts = color.match(/[\d.]+/g)?.map(Number) || [0, 0, 0];
+    return 0.2126 * channel(parts[0]) + 0.7152 * channel(parts[1]) + 0.0722 * channel(parts[2]);
+  };
+  const lighter = Math.max(lum(foreground), lum(background));
+  const darker = Math.min(lum(foreground), lum(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test('search text stays dark on white in dark and light themes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await signIn(page, 'student');
+  const read = () => page.locator('[data-coach="global-search"]').evaluate((el) => {
+    const box = getComputedStyle(el);
+    const placeholder = getComputedStyle(el, '::placeholder');
+    return { color: box.color, fill: (box as CSSStyleDeclaration & { webkitTextFillColor?: string }).webkitTextFillColor || '', bg: box.backgroundColor, placeholder: placeholder.color };
+  });
+  for (const theme of ['dark', 'light'] as const) {
+    if (theme === 'light') {
+      await page.getByTestId('settings-toggle').click();
+      await page.getByTestId('theme-toggle').click();
+      await page.getByTestId('settings-toggle').click();
+    }
+    const colors = await read();
+    const ink = colors.fill && colors.fill !== 'rgba(0, 0, 0, 0)' ? colors.fill : colors.color;
+    expect(contrastRatio(ink, colors.bg), `${theme} typed text`).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors.placeholder, colors.bg), `${theme} placeholder`).toBeGreaterThanOrEqual(4.5);
+  }
 });

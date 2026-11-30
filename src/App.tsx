@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { LoginScreen } from './components/LoginScreen';
 import { fetchServerMe, serverGateEnabled } from './config/serverGate';
@@ -37,9 +37,48 @@ function applyPrefs(dark: boolean, font: string) {
 
 const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useERP();
+  const ref = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState({ left: 12, top: 12 });
+
+  useLayoutEffect(() => {
+    if (toasts.length === 0) return;
+    const place = () => {
+      const node = ref.current;
+      if (!node) return;
+      const width = 320;
+      const height = node.getBoundingClientRect().height || 96;
+      const boxes = ['[data-testid="lesson-bar"]', '[data-testid="step-title"]', '[data-testid="step-plain"]', '[data-testid="search-screen-result"]', '[data-coach="global-search"]', '[data-testid="assist-layer"]', '[data-testid="guide-dock"]', '[data-testid="coach-do"]']
+        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
+        .filter((box): box is DOMRect => !!box && box.width > 2 && box.height > 2);
+      const targetId = document.querySelector('[data-testid="assist-layer"]')?.getAttribute('data-target');
+      const target = targetId ? document.querySelector(`[data-coach="${targetId}"]`)?.getBoundingClientRect() : null;
+      if (target && target.width > 2) boxes.push(target);
+      const hits = (left: number, top: number) => boxes.some((box) => left < box.right && left + width > box.left && top < box.bottom && top + height > box.top);
+      const dock = document.querySelector('[data-testid="guide-dock"]')?.getBoundingClientRect();
+      const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
+      const aboveDock = (dock?.top ?? window.innerHeight) - height - 12;
+      const belowLesson = (lesson?.bottom ?? 72) + 8;
+      const candidates = [
+        { left: window.innerWidth - width - 12, top: aboveDock },
+        { left: 12, top: aboveDock },
+        { left: window.innerWidth - width - 12, top: belowLesson },
+      ];
+      const chosen = candidates.find((spot) => spot.top >= 8 && spot.top + height < window.innerHeight - 8 && !hits(spot.left, spot.top)) || candidates[0];
+      chosen.top = Math.max(8, Math.min(chosen.top, window.innerHeight - height - 8));
+      setSpot((prev) => (prev.left === chosen.left && prev.top === chosen.top ? prev : chosen));
+    };
+    place();
+    const timer = window.setInterval(place, 400);
+    window.addEventListener('resize', place);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('resize', place);
+    };
+  }, [toasts]);
+
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed right-3 z-[65] w-full max-w-sm space-y-2" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
+    <div ref={ref} data-testid="app-toast" className="pointer-events-none fixed z-[65] w-[320px] space-y-2" style={{ left: spot.left, top: spot.top }}>
       {toasts.map((t) => (
         <div key={t.id} className="flex items-start gap-2 rounded border border-slate-500 bg-slate-900 p-3 text-slate-50 shadow-lg">
           {t.type === 'success' && <CheckCircle2 className="mt-1 h-5 w-5 text-emerald-400" />}
