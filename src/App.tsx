@@ -39,7 +39,7 @@ const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useERP();
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed left-3 z-[65] w-full max-w-sm space-y-2" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
+    <div className="pointer-events-none fixed right-3 z-[65] w-full max-w-sm space-y-2" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
       {toasts.map((t) => (
         <div key={t.id} className="flex items-start gap-2 rounded border border-slate-500 bg-slate-900 p-3 text-slate-50 shadow-lg">
           {t.type === 'success' && <CheckCircle2 className="mt-1 h-5 w-5 text-emerald-400" />}
