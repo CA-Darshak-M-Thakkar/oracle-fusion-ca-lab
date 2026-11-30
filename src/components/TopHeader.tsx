@@ -100,7 +100,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   return (
     <header
       ref={headerRef}
-      className="oracle-header-gradient relative z-50 flex h-auto min-h-[64px] max-w-full flex-wrap items-center justify-between gap-2 px-3 shadow-sm no-print"
+      className="oracle-header-gradient relative flex h-auto min-h-[64px] max-w-full flex-wrap items-center justify-between gap-2 px-3 shadow-sm no-print"
     >
       {/* Left: Navigator + ORACLE wordmark */}
       <div className="flex items-center gap-3">

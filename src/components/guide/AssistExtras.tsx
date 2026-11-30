@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AssistFeatures } from '../../guide/assist';
+import { AssistFeatures, shadeBands } from '../../guide/assist';
 import { GUJARATI_PLAIN } from '../../guide/gujarati';
 
 type Point = { x: number; y: number };
@@ -109,28 +109,46 @@ export const AssistExtras: React.FC<{
   const { start, end } = geom;
   const bend = Math.min(start.y, end.y) - 70;
   const path = `M ${start.x} ${start.y} Q ${(start.x + end.x) / 2} ${bend} ${end.x} ${end.y}`;
-  const countLeft = Math.max(8, Math.min(end.x - 70, window.innerWidth - 180));
-  const countTop = Math.max(8, rect.top - 48);
-  const magLeft = Math.max(8, Math.min(rect.right + 12, window.innerWidth - 240));
-  const magTop = Math.max(8, rect.top - 8);
+  const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
+  const note = document.querySelector('[data-testid="coach-do"]')?.getBoundingClientRect();
+  const column = document.querySelector('[data-testid="lesson-column"]')?.getBoundingClientRect();
+  const dimTop = (lesson?.bottom ?? 0) + 4;
+  const dimBottom = (note?.top ?? window.innerHeight) - 4;
+  const dimLeft = column?.left ?? 0;
+  const dimWidth = column?.width || window.innerWidth;
+  const clearOf = (box: { left: number; top: number; width: number; height: number }) => {
+    const hitsTarget = box.left < rect.right && box.left + box.width > rect.left && box.top < rect.bottom && box.top + box.height > rect.top;
+    const hitsNote = !!note && box.left < note.right && box.left + box.width > note.left && box.top < note.bottom && box.top + box.height > note.top;
+    return !hitsTarget && !hitsNote;
+  };
+  const magSize = { width: 220, height: 72 };
+  const magCandidates = [
+    { left: rect.left - magSize.width - 12, top: rect.top },
+    { left: rect.right + 12, top: Math.max(dimTop + 8, rect.top - magSize.height - 8) },
+    { left: Math.max(8, rect.left), top: Math.max(dimTop + 8, rect.top - magSize.height - 12) },
+  ];
+  const mag = magCandidates.find((box) => clearOf({ ...box, ...magSize })) || magCandidates[2];
+  const countSize = { width: 170, height: 36 };
+  const countCandidates = [
+    { left: Math.max(8, rect.left), top: Math.max(dimTop + 4, rect.top - 44) },
+    { left: Math.max(8, rect.left - 180), top: rect.top },
+  ];
+  const count = countCandidates.find((box) => clearOf({ ...box, ...countSize })) || countCandidates[0];
 
   return (
     <>
-      {features.dim && (
-        <div
-          data-testid="assist-dim"
-          className="pointer-events-none fixed z-[46] overflow-hidden"
-          style={{
-            left: document.querySelector('[data-testid="lesson-column"]')?.getBoundingClientRect().left ?? 0,
-            top: 0,
-            width: document.querySelector('[data-testid="lesson-column"]')?.getBoundingClientRect().width || window.innerWidth,
-            height: window.innerHeight,
-          }}
-        >
+      {features.dim && dimBottom > dimTop + 8 && (
+        <div className="pointer-events-none">
+          {shadeBands(
+            { left: dimLeft, top: dimTop, right: dimLeft + dimWidth, bottom: dimBottom },
+            { left: rect.left - 10, top: rect.top - 10, right: rect.right + 10, bottom: rect.bottom + 10 },
+          ).map((band, index) => (
+            <div key={index} data-testid={index === 0 ? 'assist-dim' : 'assist-shade'} className="assist-shade pointer-events-none fixed z-[46]" style={band} />
+          ))}
           <div
             data-testid="assist-dim-hole"
-            className="assist-dim-hole absolute"
-            style={{ top: rect.top - 12, left: rect.left - (document.querySelector('[data-testid="lesson-column"]')?.getBoundingClientRect().left ?? 0) - 12, width: rect.width + 24, height: rect.height + 24 }}
+            className="assist-dim-hole pointer-events-none fixed z-[46]"
+            style={{ left: rect.left - 10, top: rect.top - 10, width: rect.width + 20, height: rect.height + 20 }}
           />
         </div>
       )}
@@ -170,7 +188,7 @@ export const AssistExtras: React.FC<{
           data-step={stepIndex + 1}
           data-total={stepTotal}
           className="pointer-events-none fixed z-[104] rounded-md bg-yellow-300 px-3 py-1 text-xl font-bold text-slate-950 shadow-lg"
-          style={{ left: countLeft, top: countTop }}
+          style={{ left: count.left, top: count.top }}
         >
           Step {stepIndex + 1} of {stepTotal}
         </div>
@@ -179,7 +197,7 @@ export const AssistExtras: React.FC<{
         <div
           data-testid="assist-magnifier"
           className="pointer-events-none fixed z-[99] max-w-[16rem] rounded-xl border-4 border-cyan-300 bg-slate-950 px-4 py-3 text-amber-50 shadow-2xl"
-          style={{ left: magLeft, top: magTop, fontSize: '2rem', lineHeight: 1.15 }}
+          style={{ left: mag.left, top: mag.top, fontSize: '2rem', lineHeight: 1.15 }}
         >
           {geom.label}
         </div>

@@ -1,16 +1,45 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, GraduationCap, Info, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, GraduationCap, Info, RotateCcw, Settings, X } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import { LAB_META, STEPS, stepIndex } from '../../guide/curriculum';
-import { AssistFeatures, AssistStyle } from '../../guide/assist';
+import { AssistFeatures, AssistStyle, shadeBands } from '../../guide/assist';
 import { AssistExtras } from './AssistExtras';
 import { emitGuide } from '../../guide/events';
 import { formatHash, parseHash } from '../../guide/hash';
 import { ClassroomToolbar } from '../ClassroomToolbar';
 
 function assistOn(assist: AssistStyle, part: 'arrow' | 'highlighter' | 'blinker' | 'spotlight') {
-  return assist === 'all' || assist === part;
+  if (assist === 'off') return false;
+  if (assist === 'all') return part === 'arrow' || part === 'highlighter';
+  return assist === part;
+}
+
+function boxesHit(
+  a: { left: number; top: number; right: number; bottom: number } | null | undefined,
+  b: { left: number; top: number; right: number; bottom: number } | null | undefined,
+) {
+  if (!a || !b) return false;
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+/** Short arrow sits beside the control, clear of the lesson text, the Do this line, and the control itself. */
+function placeArrow(rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }, stageLeft: number, stageWidth: number) {
+  const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
+  const note = document.querySelector('[data-testid="coach-do"]')?.getBoundingClientRect();
+  const size = 72;
+  const candidates = [
+    { top: rect.top + rect.height / 2 - 36, left: rect.left - size - 12, rotate: '0deg', dx: '10px', dy: '0px' },
+    { top: rect.top + rect.height / 2 - 36, left: rect.right + 12, rotate: '180deg', dx: '-10px', dy: '0px' },
+    { top: rect.bottom + 8, left: rect.left + rect.width / 2 - 36, rotate: '-90deg', dx: '0px', dy: '-10px' },
+  ];
+  const stageRight = stageLeft + Math.max(stageWidth, 80);
+  for (const spot of candidates) {
+    const box = { left: spot.left, top: spot.top, right: spot.left + size, bottom: spot.top + size };
+    const onScreen = box.left >= stageLeft && box.right <= stageRight && box.top >= 0 && box.bottom <= window.innerHeight - 4;
+    if (onScreen && !boxesHit(box, rect) && !boxesHit(box, lesson) && !boxesHit(box, note)) return spot;
+  }
+  return candidates[0];
 }
 
 interface GuideApi {
@@ -81,9 +110,9 @@ export const GuideProvider: React.FC<{
   });
   const [settingsOpen, setSettingsOpenState] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(SETTINGS_KEY) !== 'hidden';
+      return localStorage.getItem(SETTINGS_KEY) === 'shown';
     } catch {
-      return true;
+      return false;
     }
   });
   const setSettingsOpen = (open: boolean) => {
@@ -174,7 +203,12 @@ export const GuideProvider: React.FC<{
     if (!isSignedIn) return;
     const node = bottomBarRef.current;
     if (!node) return;
-    const apply = () => setDockH(Math.ceil(node.getBoundingClientRect().height) + 8);
+    const apply = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height) + 8;
+      setDockH(height);
+      document.documentElement.style.setProperty('--guide-dock-h', `${height}px`);
+      document.documentElement.style.setProperty('--lesson-h', `${Math.ceil(lessonRef.current?.getBoundingClientRect().height ?? 0)}px`);
+    };
     apply();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
     ro?.observe(node);
@@ -238,6 +272,20 @@ export const GuideProvider: React.FC<{
   }, []);
 
   useEffect(() => {
+    const apply = () => {
+      const parsed = parseHash();
+      if (!parsed?.stepId) return;
+      const next = stepIndex(parsed.stepId);
+      if (STEPS[next]?.id !== parsed.stepId) return;
+      setIndex((prev) => (prev === next ? prev : next));
+      setPhase('act');
+      window.dispatchEvent(new Event('fusion-show-fusion'));
+    };
+    window.addEventListener('hashchange', apply);
+    return () => window.removeEventListener('hashchange', apply);
+  }, []);
+
+  useEffect(() => {
     const onEvt = (e: Event) => {
       const name = (e as CustomEvent<string>).detail;
       if (name === step.completeOn && name !== 'next') scheduleAdvance();
@@ -261,6 +309,12 @@ export const GuideProvider: React.FC<{
     const timer = window.setTimeout(() => setWrongToast(0), 2200);
     return () => window.clearTimeout(timer);
   }, [wrongToast]);
+
+  useEffect(() => {
+    if (!ripple) return;
+    const timer = window.setTimeout(() => setRipple(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [ripple]);
 
   useEffect(() => {
     if (!isSignedIn || assist === 'off' || phase !== 'act') return;
@@ -309,9 +363,10 @@ export const GuideProvider: React.FC<{
         const barTop = bottomBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
         const r = el.getBoundingClientRect();
         const inMenu = !!el.closest('header');
+        const inDock = !!el.closest('[data-testid="guide-dock"]');
         const inView = r.top >= lessonBottom - 1 && r.bottom <= barTop - 1 && r.left >= 0 && r.right <= window.innerWidth;
         if (!inView && inMenu && r.top < lessonBottom) window.scrollTo({ top: 0, left: 0 });
-        else if (!inView) {
+        else if (!inView && !inDock) {
           // centre the control in the free band between the lesson bar and the docked guide bar
           const regionTop = lessonBottom + 8;
           const regionHeight = Math.max(0, barTop - 8 - regionTop);
@@ -357,6 +412,10 @@ export const GuideProvider: React.FC<{
     setIndex(next);
     setPhase('act');
     window.dispatchEvent(new Event('fusion-close-overlays'));
+    window.dispatchEvent(new Event('fusion-show-fusion'));
+    if (window.location.hash.startsWith('#ebs-replica')) {
+      window.location.hash = formatHash(target.route, null, target.id);
+    }
     const parsed = parseHash();
     if (freeExplore && isTeacher) {
       history.replaceState(null, '', formatHash(parsed?.route || target.route, parsed?.id, target.id));
@@ -389,7 +448,7 @@ export const GuideProvider: React.FC<{
     : step.preview.do;
 
   const lessonBar = (
-      <div ref={lessonRef} data-testid="lesson-bar" className="border-b border-sky-700 bg-slate-950 text-slate-50">
+      <div ref={lessonRef} data-testid="lesson-bar" className="sticky top-0 z-[60] border-b border-sky-700 bg-slate-950 text-slate-50">
         <div className="mx-auto max-w-6xl px-4 py-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-[12rem] flex-1">
@@ -398,52 +457,63 @@ export const GuideProvider: React.FC<{
               </div>
               <div data-testid="step-title" data-complete={step.completeOn} data-coaches={step.coach.join(' ')} className="text-xl font-semibold leading-tight">{step.title}</div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {settingsOpen && <ClassroomToolbar
-                fontScale={fontScale}
-                onFont={onFont}
-                dark={dark}
-                onToggleTheme={onToggleTheme}
-                assist={assist}
-                onAssist={onAssist}
-                features={features}
-                onFeatures={onFeatures}
-                voiceNotice={voiceNotice}
-              />}
+            <div className="relative">
               <button
                 type="button"
                 data-testid="settings-toggle"
                 data-assist-ui
                 aria-expanded={settingsOpen}
+                aria-label="Settings"
                 onClick={() => setSettingsOpen(!settingsOpen)}
-                className="rounded-md border border-slate-500 bg-slate-800 px-2 py-0.5 text-base font-semibold text-slate-100"
+                className="inline-flex items-center gap-2 rounded-md border border-slate-500 bg-slate-800 px-3 py-2 text-lg font-semibold text-slate-100"
               >
-                {settingsOpen ? 'Hide settings' : 'Settings'}
+                <Settings className="h-5 w-5" /> Settings
               </button>
-              <div data-testid="explain-switch" data-assist-ui role="group" aria-label="Explanations" className="inline-flex items-center gap-1 rounded-md border border-slate-500 px-1.5 py-0.5">
-                <span className="text-base text-slate-200">Explanations</span>
-                {(['short', 'full'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    data-testid={`explain-${mode}`}
-                    aria-pressed={explain === mode}
-                    onClick={() => setExplain(mode)}
-                    className={`rounded px-2 py-0.5 text-base font-semibold ${explain === mode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-100'}`}
-                  >
-                    {mode === 'short' ? 'Short' : 'Full'}
-                  </button>
-                ))}
-              </div>
-              {isTeacher && (
-                <button
-                  type="button"
-                  aria-expanded={teacherOpen}
-                  onClick={() => setPresenter(!teacherOpen)}
-                  className="inline-flex items-center gap-2 rounded-md bg-amber-400 px-3 py-2 text-lg font-semibold text-slate-950"
+              {settingsOpen && createPortal(
+                <div
+                  data-testid="settings-panel"
+                  data-assist-ui
+                  className="fixed right-3 z-[90] flex w-[min(40rem,92vw)] flex-col gap-3 overflow-y-auto rounded-lg border border-slate-500 bg-slate-900 p-3 shadow-2xl"
+                  style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)', maxHeight: 'calc(100vh - var(--lesson-h, 9rem) - var(--guide-dock-h, 140px) - 24px)' }}
                 >
-                  <GraduationCap className="h-5 w-5" /> Presenter
-                </button>
+                  <ClassroomToolbar
+                    fontScale={fontScale}
+                    onFont={onFont}
+                    dark={dark}
+                    onToggleTheme={onToggleTheme}
+                    assist={assist}
+                    onAssist={onAssist}
+                    features={features}
+                    onFeatures={onFeatures}
+                    voiceNotice={voiceNotice}
+                  />
+                  <div data-testid="explain-switch" role="group" aria-label="Explanations" className="inline-flex items-center gap-1">
+                    <span className="text-base text-slate-200">Explanations</span>
+                    {(['short', 'full'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-testid={`explain-${mode}`}
+                        aria-pressed={explain === mode}
+                        onClick={() => setExplain(mode)}
+                        className={`rounded px-2 py-1 text-base font-semibold ${explain === mode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-100'}`}
+                      >
+                        {mode === 'short' ? 'Short' : 'Full'}
+                      </button>
+                    ))}
+                  </div>
+                  {isTeacher && (
+                    <button
+                      type="button"
+                      aria-expanded={teacherOpen}
+                      onClick={() => setPresenter(!teacherOpen)}
+                      className="inline-flex w-fit items-center gap-2 rounded-md bg-amber-400 px-3 py-2 text-lg font-semibold text-slate-950"
+                    >
+                      <GraduationCap className="h-5 w-5" /> Presenter
+                    </button>
+                  )}
+                </div>,
+                document.body,
               )}
             </div>
           </div>
@@ -538,7 +608,10 @@ export const GuideProvider: React.FC<{
   );
 
   const spotlightOn = phase === 'act' && !!rect && assistOn(assist, 'spotlight');
-  const maskHeight = Math.max(0, stage.barTop - stage.top);
+  const lessonBottom = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect().bottom ?? stage.top;
+  const spotTop = Math.max(stage.top, lessonBottom);
+  const maskHeight = Math.max(0, stage.barTop - spotTop);
+  const arrowSpot = rect && assistOn(assist, 'arrow') ? placeArrow(rect, stage.left, stage.width) : null;
 
   return (
     <GuideCtx.Provider value={{ stepId: step.id, index, isTeacher }}>
@@ -585,17 +658,24 @@ export const GuideProvider: React.FC<{
       {createPortal(
         <>
       {spotlightOn && (
-        <div
-          data-testid="assist-spotlight-mask"
-          className="pointer-events-none fixed z-[40] overflow-hidden"
-          style={{ left: stage.left, top: stage.top, width: stage.width, height: maskHeight }}
-        >
+        <>
+          <div
+            data-testid="assist-spotlight-mask"
+            className="pointer-events-none fixed z-[40]"
+            style={{ left: stage.left, top: spotTop, width: stage.width, height: maskHeight }}
+          />
           <div
             data-testid="assist-spotlight"
-            className="assist-spotlight absolute"
-            style={{ top: rect!.top - stage.top - 8, left: rect!.left - stage.left - 8, width: rect!.width + 16, height: rect!.height + 16 }}
+            className="pointer-events-none fixed z-[40] rounded-lg border-4 border-yellow-300"
+            style={{ left: rect!.left - 8, top: rect!.top - 8, width: rect!.width + 16, height: rect!.height + 16 }}
           />
-        </div>
+          {shadeBands(
+            { left: stage.left, top: spotTop, right: stage.left + stage.width, bottom: spotTop + maskHeight },
+            { left: rect!.left - 8, top: rect!.top - 8, right: rect!.right + 8, bottom: rect!.bottom + 8 },
+          ).map((band, bandIndex) => (
+            <div key={bandIndex} className="assist-shade pointer-events-none fixed z-[40]" style={band} />
+          ))}
+        </>
       )}
       {phase === 'act' && rect && assist !== 'off' && (
         <div data-testid="assist-layer" data-assist={assist} data-target={targetId || ''} className="pointer-events-none fixed z-[100]" style={{ top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: rect.height + 16 }}>
@@ -604,22 +684,16 @@ export const GuideProvider: React.FC<{
           <div data-testid="coach-ring" className="absolute inset-0" />
         </div>
       )}
-      {phase === 'act' && rect && assistOn(assist, 'arrow') && (
+      {phase === 'act' && rect && arrowSpot && (
         <div
           data-testid="assist-arrow"
           className="assist-arrow pointer-events-none fixed z-[101]"
           style={{
-            top: rect.left > stage.left + 96 ? rect.top + rect.height / 2 - 36 : Math.max(8, rect.top - 80),
-            left: Math.max(
-              stage.left + 4,
-              Math.min(
-                rect.left > stage.left + 96 ? rect.left - 84 : rect.left + rect.width / 2 - 36,
-                stage.left + Math.max(stage.width, 80) - 76,
-              ),
-            ),
-            ['--assist-rotate' as string]: rect.left > stage.left + 96 ? '0deg' : '90deg',
-            ['--assist-dx' as string]: rect.left > stage.left + 96 ? '12px' : '0px',
-            ['--assist-dy' as string]: rect.left > stage.left + 96 ? '0px' : '12px',
+            top: arrowSpot.top,
+            left: arrowSpot.left,
+            ['--assist-rotate' as string]: arrowSpot.rotate,
+            ['--assist-dx' as string]: arrowSpot.dx,
+            ['--assist-dy' as string]: arrowSpot.dy,
           }}
         >
           <svg viewBox="0 0 72 72" aria-hidden="true">
@@ -646,7 +720,7 @@ export const GuideProvider: React.FC<{
         </>
       )}
       {wrongToast > 0 && features.feedback && (
-        <div data-testid="assist-wrong-toast" className="pointer-events-none fixed left-1/2 top-24 z-[122] -translate-x-1/2 rounded-lg bg-amber-300 px-4 py-3 text-xl font-bold text-slate-950 shadow-2xl">
+        <div data-testid="assist-wrong-toast" className="pointer-events-none fixed left-3 z-[122] max-w-sm rounded-lg bg-amber-300 px-4 py-3 text-xl font-bold text-slate-950 shadow-2xl" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
           Not this one - look for the arrow
         </div>
       )}

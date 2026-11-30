@@ -29,9 +29,18 @@ test.beforeEach(async ({ page }) => {
 
 test('new assist guides on day 0 and all four labs', async ({ page }) => {
   await signIn(page, 'teacher');
-  await expect(page.getByTestId('assist-opt-long-arrow')).toBeChecked();
+  await expect(page.getByTestId('assist-dim')).toHaveCount(0);
+  await expect(page.getByTestId('assist-long-arrow')).toHaveCount(0);
+  await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('assist-speaker')).toHaveAttribute('aria-pressed', 'false');
   await page.getByText('More guides').click();
+  await expect(page.getByTestId('assist-opt-long-arrow')).not.toBeChecked();
+  await expect(page.getByTestId('assist-opt-hand')).not.toBeChecked();
+  await expect(page.getByTestId('assist-opt-dim')).not.toBeChecked();
+  await expect(page.getByTestId('assist-opt-magnifier')).not.toBeChecked();
+  for (const id of ['assist-opt-long-arrow', 'assist-opt-hand', 'assist-opt-feedback', 'assist-opt-dim', 'assist-opt-counter', 'assist-opt-magnifier']) {
+    await page.getByTestId(id).check();
+  }
   await expect(page.getByTestId('assist-step-count')).toHaveText('Step 1 of 45');
   await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
 
@@ -51,6 +60,7 @@ test('new assist guides on day 0 and all four labs', async ({ page }) => {
     await page.getByTestId(id).check();
   }
 
+  if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('[data-coach="navigator-btn"]').click();
   await expect(page.getByTestId('assist-wrong-toast')).toHaveText('Not this one - look for the arrow');
@@ -66,6 +76,8 @@ test('new assist guides on day 0 and all four labs', async ({ page }) => {
   await expect(page.getByTestId('assist-ripple')).toBeVisible();
   await expect(page.getByTestId('assist-tick')).toBeVisible();
   await page.screenshot({ path: 'test-results/feature-ripple.png' });
+  await expect(page.getByTestId('assist-tick')).toHaveCount(0);
+  await expect(page.getByTestId('assist-ripple')).toHaveCount(0);
   await expect(page.getByTestId('step-title')).not.toHaveText('What is an ERP?');
   await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
 
@@ -123,6 +135,7 @@ test('voice reads the step only when the speaker is on', async ({ page }) => {
     (window as unknown as { __speechCalls: typeof calls }).__speechCalls = calls;
   });
   await signIn(page, 'student');
+  await page.getByTestId('settings-toggle').click();
   const speaks = () => page.evaluate(() => (window as unknown as { __speechCalls: { type: string; text?: string; lang?: string }[] }).__speechCalls.filter((call) => call.type === 'speak'));
   expect(await speaks()).toEqual([]);
   await page.getByTestId('assist-speaker').click();
@@ -157,6 +170,7 @@ test('gujarati falls back to English when that voice is missing', async ({ page 
     (window as unknown as { __speechCalls: typeof calls }).__speechCalls = calls;
   });
   await signIn(page, 'student');
+  await page.getByTestId('settings-toggle').click();
   await page.getByTestId('assist-voice-lang').selectOption('gu');
   await page.getByTestId('assist-speaker').click();
   await expect(page.getByTestId('assist-voice-notice')).toContainText('Gujarati voice is not on this computer');

@@ -63,6 +63,7 @@ test('each assist style points at the next control', async ({ page }) => {
   await expect(page.getByTestId('step-title')).toHaveText('What is an ERP?');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('Signed in')).toHaveCount(0);
+  await page.getByTestId('settings-toggle').click();
   const styles = ['all', 'arrow', 'highlighter', 'blinker', 'spotlight', 'off'] as const;
   for (const style of styles) {
     await page.getByTestId('assist-style').selectOption(style);
@@ -70,9 +71,15 @@ test('each assist style points at the next control', async ({ page }) => {
     if (style === 'off') {
       await expect(page.getByTestId('assist-layer')).toHaveCount(0);
       await expect(page.getByTestId('assist-arrow')).toHaveCount(0);
+    } else if (style === 'all') {
+      await expect(page.getByTestId('assist-layer')).toHaveAttribute('data-assist', 'all');
+      await expect(page.getByTestId('assist-arrow')).toBeVisible();
+      await expect(page.getByTestId('assist-highlighter')).toBeVisible();
+      await expect(page.getByTestId('assist-spotlight')).toHaveCount(0);
+      await expect(page.getByTestId('assist-dim')).toHaveCount(0);
     } else {
       await expect(page.getByTestId('assist-layer')).toHaveAttribute('data-assist', style);
-      await expect(page.getByTestId(style === 'all' ? 'assist-spotlight' : `assist-${style}`)).toBeVisible();
+      await expect(page.getByTestId(`assist-${style}`)).toBeVisible();
     }
     await page.screenshot({ path: `test-results/assist-${style}.png`, fullPage: false });
   }
@@ -170,11 +177,11 @@ test('student surfaces: springboard, navigator, search, map, lab pack, roles, EB
 
   await page.getByRole('button', { name: /EBS R12/ }).click();
   await expect(page.getByText(/Older product: E-Business Suite/)).toBeVisible();
-  const ebsButtons = page.locator('button');
+  const ebsButtons = page.locator('[data-testid="lesson-content"] button');
   const count = Math.min(await ebsButtons.count(), 12);
   for (let i = 0; i < count; i++) {
     const btn = ebsButtons.nth(i);
-    if (await btn.isVisible()) await btn.click().catch(() => undefined);
+    if (await btn.isVisible()) await btn.click({ timeout: 2000 }).catch(() => undefined);
   }
   await page.getByRole('button', { name: /Fusion Cloud/ }).click();
   await expect(page.getByTestId('step-title')).toBeVisible();
@@ -231,8 +238,10 @@ test('holds, credit limit, reports and audit cases', async ({ page }) => {
 test('teacher presenter: talking points, jump, reset, attendance, and a student cannot see it', async ({ page }) => {
   const errors = watchPage(page);
   await signIn(page, 'teacher');
-  await expect(page.getByRole('button', { name: 'Presenter', exact: true })).toBeVisible();
   await expect(page.getByText('Teacher notes')).toBeVisible();
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByRole('button', { name: 'Presenter', exact: true })).toBeVisible();
+  await page.getByTestId('settings-toggle').click();
   await expect(page.getByText(/Say: Tally is mostly accounts/)).toBeVisible();
   await page.getByTestId('teacher-assist').selectOption('highlighter');
   await expect(page.getByTestId('assist-highlighter')).toBeVisible();
@@ -251,8 +260,9 @@ test('teacher presenter: talking points, jump, reset, attendance, and a student 
   await expect(page.getByText('Demo reset')).toBeVisible();
 
   await page.locator('[data-coach="user-menu"]').evaluate((el) => (el as HTMLElement).click());
-  await page.getByRole('button', { name: 'Sign Out' }).click();
+  await page.getByRole('button', { name: 'Sign Out' }).evaluate((el) => (el as HTMLElement).click());
   await signIn(page, 'student');
+  await page.getByTestId('settings-toggle').click();
   await expect(page.getByRole('button', { name: 'Presenter' })).toHaveCount(0);
   await expect(page.getByText('Teacher notes')).toHaveCount(0);
   expect(errors.filter((e) => !/ResizeObserver/.test(e))).toEqual([]);
@@ -265,8 +275,8 @@ test('notes drawer pushes the lesson and the guide stays on screen', async ({ pa
   await expect(page.getByTestId('step-title')).toHaveText('The home page is the Springboard');
   await expect(page.getByTestId('coach-callout')).toContainText('Look along the row of tabs');
   const plain = page.getByTestId('step-plain');
-  const toolbar = page.getByTestId('classroom-toolbar');
-  expect((await plain.boundingBox())!.y).toBeGreaterThan((await toolbar.boundingBox())!.y);
+  await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
+  expect((await plain.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('step-title').boundingBox())!.y);
 
   for (const size of [
     { width: 1366, height: 768, file: 'drawer-1366' },
@@ -274,9 +284,12 @@ test('notes drawer pushes the lesson and the guide stays on screen', async ({ pa
     { width: 1024, height: 600, file: 'drawer-1024' },
   ]) {
     await page.setViewportSize({ width: size.width, height: size.height });
-    const toggle = page.getByRole('button', { name: 'Presenter', exact: true });
-    await toggle.click();
-    if ((await page.getByTestId('presenter-panel').count()) === 0) await toggle.click();
+    if ((await page.getByTestId('presenter-panel').count()) > 0) await page.getByTestId('presenter-close').click();
+    if ((await page.getByRole('button', { name: 'Presenter', exact: true }).count()) === 0) {
+      await page.getByTestId('settings-toggle').click();
+    }
+    await page.getByRole('button', { name: 'Presenter', exact: true }).click();
+    if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
     await expect(page.getByTestId('presenter-panel')).toBeVisible();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('oracle_fusion_presenter'))).toBe('open');
     const view = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -298,8 +311,10 @@ test('notes drawer pushes the lesson and the guide stays on screen', async ({ pa
       await expect(page.getByTestId('presenter-panel')).toHaveAttribute('data-layout', 'push');
       const column = await boxOf(page, '[data-testid="lesson-column"]');
       expect(Math.abs(column.x + column.width - panel.x)).toBeLessThan(3);
-      const mask = await boxOf(page, '[data-testid="assist-spotlight-mask"]');
-      expect(overlaps(mask, panel), 'spotlight dims the notes').toBeFalsy();
+      if (await page.getByTestId('assist-spotlight-mask').count()) {
+        const mask = await boxOf(page, '[data-testid="assist-spotlight-mask"]');
+        expect(overlaps(mask, panel), 'spotlight dims the notes').toBeFalsy();
+      }
     }
     await expect.poll(() => assistHitsTarget(page)).toBe('ok');
     await page.screenshot({ path: `test-results/${size.file}-open.png` });
@@ -315,7 +330,20 @@ test('notes drawer pushes the lesson and the guide stays on screen', async ({ pa
   }
 
   await page.setViewportSize({ width: 1366, height: 768 });
+  if ((await page.getByRole('button', { name: 'Presenter', exact: true }).count()) === 0) {
+    await page.getByTestId('settings-toggle').click();
+  }
+  await page.getByTestId('assist-style').selectOption('spotlight');
   await page.getByRole('button', { name: 'Presenter', exact: true }).click();
+  await expect(page.getByTestId('assist-spotlight-mask')).toBeVisible();
+  const spotMask = await boxOf(page, '[data-testid="assist-spotlight-mask"]');
+  const notesPanel = await boxOf(page, '[data-testid="presenter-panel"]');
+  const lessonTitle = await boxOf(page, '[data-testid="step-title"]');
+  expect(overlaps(spotMask, notesPanel), 'spotlight dims the notes').toBeFalsy();
+  expect(overlaps(spotMask, lessonTitle), 'spotlight dims the lesson').toBeFalsy();
+  await page.getByTestId('assist-style').selectOption('all');
+  if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('presenter-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('presenter-panel')).toHaveCount(0);
 

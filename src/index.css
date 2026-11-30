@@ -42,9 +42,8 @@ html.light-theme .login-card input { background: #fff; color: #161513; }
   border-radius: 10px;
   animation: assist-blink 0.7s steps(2, end) infinite;
 }
-.assist-spotlight {
-  border-radius: 8px;
-  box-shadow: 0 0 0 4px #fde047, 0 0 0 9999px rgba(2, 6, 23, 0.78);
+.assist-shade {
+  background: rgba(2, 6, 23, 0.35);
 }
 .assist-arrow {
   width: 72px;
@@ -62,7 +61,8 @@ html.light-theme .login-card input { background: #fff; color: #161513; }
 }
 .assist-dim-hole {
   border-radius: 10px;
-  box-shadow: 0 0 0 4px #fde047, 0 0 0 9999px rgba(2, 6, 23, 0.78);
+  border: 3px solid #fde047;
+  background: transparent;
 }
 .assist-long-arrow-path {
   animation: assist-draw 0.8s ease forwards;
@@ -96,7 +96,7 @@ html.light-theme .login-card input { background: #fff; color: #161513; }
 }
 @keyframes assist-ripple {
   from { transform: scale(0.4); opacity: 1; }
-  to { transform: scale(1.5); opacity: 0.9; }
+  to { transform: scale(1.4); opacity: 0; }
 }
 .assist-tick {
   margin: -18px 0 0 -18px;
@@ -106,8 +106,9 @@ html.light-theme .login-card input { background: #fff; color: #161513; }
   animation: assist-tick 0.9s ease-out forwards;
 }
 @keyframes assist-tick {
-  from { transform: scale(0.6); }
-  to { transform: scale(1); }
+  0% { transform: scale(0.6); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
 }
 .assist-shake {
   animation: assist-shake 0.45s ease;
@@ -135,6 +136,8 @@ html.light-theme .login-card input { background: #fff; color: #161513; }
 }
 
 html.dark-theme header.oracle-header-gradient { min-height: 64px; height: auto; }
+/* Dialogs stay above the sticky lesson and the docked guide. */
+.fixed.inset-0 { z-index: 90 !important; }
 [data-coach] { scroll-margin-top: 12rem; scroll-margin-bottom: 8rem; }
 
 /* Oracle Fusion Sky & Redwood subtle scrollbars */

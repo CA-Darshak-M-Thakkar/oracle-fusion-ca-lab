@@ -93,19 +93,22 @@ test('each step shows its preview before the click, never covers the control, in
   // two layouts: teacher with the notes panel open, and the student view (notes closed, settings row hidden)
   for (const layout of ['teacher-notes', 'student-view'] as const) {
     for (const mode of ['full', 'short'] as const) {
+      if ((await page.getByTestId(`explain-${mode}`).count()) === 0) await page.getByTestId('settings-toggle').click();
       await page.getByTestId(`explain-${mode}`).click();
+      if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
       const sizes = layout === 'teacher-notes' ? [{ width: 1366, height: 768 }] : [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
       for (const size of sizes) {
         await page.setViewportSize(size);
         for (const id of ids) {
+          if ((await page.getByTestId('teacher-jump').count()) === 0) {
+            if ((await page.getByRole('button', { name: 'Presenter', exact: true }).count()) === 0) await page.getByTestId('settings-toggle').click();
+            await page.getByRole('button', { name: 'Presenter', exact: true }).click();
+            if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
+          }
+          await page.getByTestId('teacher-jump').selectOption(id);
           if (layout === 'student-view') {
-            if ((await page.getByTestId('teacher-jump').count()) === 0) await page.getByRole('button', { name: 'Presenter', exact: true }).click();
-            await page.getByTestId('teacher-jump').selectOption(id);
             await page.getByTestId('presenter-close').click();
-            if ((await page.getByTestId('settings-toggle').textContent())?.includes('Hide')) await page.getByTestId('settings-toggle').click();
-          } else {
-            if ((await page.getByTestId('teacher-jump').count()) === 0) await page.getByRole('button', { name: 'Presenter', exact: true }).click();
-            await page.getByTestId('teacher-jump').selectOption(id);
+            if ((await page.getByTestId('settings-panel').count()) > 0) await page.getByTestId('settings-toggle').click();
           }
           const p = TOUR_PREVIEWS[id];
           const callout = page.getByTestId('coach-callout');
@@ -147,18 +150,21 @@ test('each step shows its preview before the click, never covers the control, in
   }
 });
 
-test('the settings row can be hidden to give the lab more room, and that is remembered', async ({ page }) => {
+test('settings start closed so the lesson is first, and opening them is remembered', async ({ page }) => {
   await signIn(page, 'student');
-  await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
-  const before = (await page.getByTestId('step-title').evaluate((el) => el.closest('[data-testid="lesson-bar"]')!.getBoundingClientRect().height));
-  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('step-title')).toBeVisible();
+  await expect(page.getByTestId('step-plain')).toBeVisible();
   await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
-  const after = (await page.getByTestId('step-title').evaluate((el) => el.closest('[data-testid="lesson-bar"]')!.getBoundingClientRect().height));
-  expect(after).toBeLessThan(before - 60);
+  await expect(page.getByTestId('settings-panel')).toHaveCount(0);
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('settings-panel')).toBeVisible();
+  await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('classroom-toolbar')).toHaveCount(0);
+  await expect(page.getByTestId('settings-panel')).toBeVisible();
   await page.getByTestId('settings-toggle').click();
-  await expect(page.getByTestId('classroom-toolbar')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('settings-panel')).toHaveCount(0);
+  await expect(page.getByTestId('step-title')).toBeVisible();
 });
 
 test('the (i) button holds the full explanation, and Short/Full is remembered', async ({ page }) => {
@@ -176,6 +182,7 @@ test('the (i) button holds the full explanation, and Short/Full is remembered', 
   await expect(page.getByTestId('coach-info-panel')).toHaveCount(0);
 
   // default: one line, collapsed
+  if ((await page.getByTestId('explain-short').count()) === 0) await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('explain-short')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('coach-will')).toHaveCount(0);
   await page.getByTestId('coach-expand').click();
@@ -184,6 +191,7 @@ test('the (i) button holds the full explanation, and Short/Full is remembered', 
   expect(await page.evaluate(() => localStorage.getItem('oracle_fusion_guide_expanded'))).toBe('1');
   await page.reload();
   await page.getByTestId('teacher-jump').selectOption('p2p-submitreq');
+  if ((await page.getByTestId('explain-full').count()) === 0) await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('coach-callout')).toHaveAttribute('data-expanded', 'true');
   await page.getByTestId('coach-expand').click();
   await expect(page.getByTestId('coach-will')).toHaveCount(0);
@@ -200,7 +208,7 @@ test('the (i) button holds the full explanation, and Short/Full is remembered', 
 test('collapsed default is one slim line at the bottom, and page content is never hidden under it', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await signIn(page, 'student');
-  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('settings-panel')).toHaveCount(0);
   const callout = page.getByTestId('coach-callout');
   await expect(callout).toContainText('Do this:');
   const h = (await box(page, '[data-testid="coach-callout"]'))!;

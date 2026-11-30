@@ -39,7 +39,7 @@ const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useERP();
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed left-1/2 top-24 z-[55] w-full max-w-sm -translate-x-1/2 space-y-2 px-3">
+    <div className="pointer-events-none fixed left-3 z-[65] w-full max-w-sm space-y-2" style={{ top: 'calc(var(--lesson-h, 9rem) + 8px)' }}>
       {toasts.map((t) => (
         <div key={t.id} className="flex items-start gap-2 rounded border border-slate-500 bg-slate-900 p-3 text-slate-50 shadow-lg">
           {t.type === 'success' && <CheckCircle2 className="mt-1 h-5 w-5 text-emerald-400" />}
@@ -80,7 +80,12 @@ const MainRouter: React.FC<{
       setProcessMapOpen(false);
     };
     window.addEventListener('fusion-close-overlays', close);
-    return () => window.removeEventListener('fusion-close-overlays', close);
+    const showFusion = () => setUiMode('fusion');
+    window.addEventListener('fusion-show-fusion', showFusion);
+    return () => {
+      window.removeEventListener('fusion-close-overlays', close);
+      window.removeEventListener('fusion-show-fusion', showFusion);
+    };
   }, []);
 
   const { signIn, currentUser } = useERP();
@@ -207,7 +212,9 @@ export function App() {
 
   const onAssist = (style: AssistStyle) => {
     setAssist(style);
-    setFeatures((prev) => defaultFeatures(style, prev));
+    if (style === 'all') {
+      setFeatures((prev) => ({ ...defaultFeatures(style, prev), voice: prev.voice, voiceLang: prev.voiceLang }));
+    }
   };
 
   useEffect(() => {

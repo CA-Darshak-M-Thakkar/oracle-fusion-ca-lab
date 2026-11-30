@@ -1,5 +1,8 @@
 export const ASSIST_KEY = 'oracle_fusion_assist';
 export const FEATURES_KEY = 'oracle_fusion_assist_features';
+/** Bump when saved guide choices should be replaced by the quiet default. */
+export const UI_VERSION = '2';
+export const UI_VERSION_KEY = 'oracle_fusion_ui_version';
 
 export const ASSIST_STYLES = [
   { id: 'all', label: 'All combined' },
@@ -29,7 +32,21 @@ export function isAssistStyle(value: string | null | undefined): value is Assist
   return ASSIST_STYLES.some((style) => style.id === value);
 }
 
+/** Old saves turned on the long arrow, hand, dim and magnifier. Version 2 is arrow + outline only. */
+export function migrateAssistSettings(): void {
+  try {
+    if (localStorage.getItem(UI_VERSION_KEY) === UI_VERSION) return;
+    localStorage.setItem(ASSIST_KEY, 'all');
+    localStorage.removeItem(FEATURES_KEY);
+    localStorage.setItem('oracle_fusion_settings_bar', 'hidden');
+    localStorage.setItem(UI_VERSION_KEY, UI_VERSION);
+  } catch {
+    /* private mode */
+  }
+}
+
 export function readAssist(): AssistStyle {
+  migrateAssistSettings();
   try {
     const stored = localStorage.getItem(ASSIST_KEY);
     return isAssistStyle(stored) ? stored : 'all';
@@ -38,31 +55,37 @@ export function readAssist(): AssistStyle {
   }
 }
 
-export function defaultFeatures(style: AssistStyle, prev?: Partial<AssistFeatures>): AssistFeatures {
-  const visual = style === 'all';
-  const lang = prev?.voiceLang === 'gu' ? 'gu' : 'en';
-  if (style === 'off') {
-    return {
-      longArrow: false,
-      hand: false,
-      feedback: false,
-      dim: false,
-      counter: false,
-      voice: false,
-      magnifier: false,
-      voiceLang: lang,
-    };
-  }
+/** Extra guides stay off. All combined does not turn them on. */
+export function defaultFeatures(_style: AssistStyle, prev?: Partial<AssistFeatures>): AssistFeatures {
   return {
-    longArrow: visual,
-    hand: visual,
-    feedback: visual,
-    dim: visual,
-    counter: visual,
-    voice: style === 'all' ? !!prev?.voice : false,
-    magnifier: visual,
-    voiceLang: lang,
+    longArrow: false,
+    hand: false,
+    feedback: false,
+    dim: false,
+    counter: false,
+    voice: false,
+    magnifier: false,
+    voiceLang: prev?.voiceLang === 'gu' ? 'gu' : 'en',
   };
+}
+
+/** Dark bands around a control. They stay inside the region, so they cannot cover the lesson or the note. */
+export function shadeBands(
+  region: { left: number; top: number; right: number; bottom: number },
+  hole: { left: number; top: number; right: number; bottom: number },
+): { left: number; top: number; width: number; height: number }[] {
+  const top = Math.max(region.top, Math.min(hole.top, region.bottom));
+  const bottom = Math.max(region.top, Math.min(hole.bottom, region.bottom));
+  const left = Math.max(region.left, Math.min(hole.left, region.right));
+  const right = Math.max(region.left, Math.min(hole.right, region.right));
+  const width = region.right - region.left;
+  const bands = [
+    { left: region.left, top: region.top, width, height: top - region.top },
+    { left: region.left, top: bottom, width, height: region.bottom - bottom },
+    { left: region.left, top, width: left - region.left, height: bottom - top },
+    { left: right, top, width: region.right - right, height: bottom - top },
+  ];
+  return bands.filter((band) => band.width > 1 && band.height > 1);
 }
 
 function flag(value: unknown, fallback: boolean) {
@@ -70,6 +93,7 @@ function flag(value: unknown, fallback: boolean) {
 }
 
 export function readFeatures(style: AssistStyle): AssistFeatures {
+  migrateAssistSettings();
   const base = defaultFeatures(style);
   try {
     const raw = localStorage.getItem(FEATURES_KEY);
