@@ -13,6 +13,7 @@ test('every step stays readable at 100% and 50% zoom', async ({ page }, info) =>
   await page.setViewportSize({ width: 1366, height: 768 });
   await signIn(page, 'student');
   await page.getByTestId('settings-toggle').click();
+  await page.getByTestId('font-size').selectOption('125');
   await page.getByTestId('assist-style').selectOption('off');
   await page.getByTestId('assist-style').selectOption('all');
   await expect(page.getByTestId('assist-dim')).toHaveCount(0);
@@ -77,6 +78,18 @@ test('every step stays readable at 100% and 50% zoom', async ({ page }, info) =>
         const arrow = document.querySelector('[data-testid="assist-arrow"]')?.getBoundingClientRect();
         const arrowHits = !!arrow && tx >= arrow.left && tx <= arrow.right && ty >= arrow.top && ty <= arrow.bottom;
         const mag = document.querySelector('[data-testid="assist-magnifier"]');
+        const iouOf = () => {
+          const mark = document.querySelector('[data-testid="assist-highlighter"]')?.getBoundingClientRect();
+          const id = document.querySelector('[data-testid="assist-layer"]')?.getAttribute('data-target');
+          const target = id ? document.querySelector(`[data-coach="${id}"]`)?.getBoundingClientRect() : null;
+          if (!mark || !target || mark.width < 2 || target.width < 2) return 0;
+          const width = Math.max(0, Math.min(mark.right, target.right) - Math.max(mark.left, target.left));
+          const height = Math.max(0, Math.min(mark.bottom, target.bottom) - Math.max(mark.top, target.top));
+          const inter = width * height;
+          const union = mark.width * mark.height + target.width * target.height - inter;
+          return union > 0 ? inter / union : 0;
+        };
+        const iou = iouOf();
         const veil = [...document.querySelectorAll('body *')].filter((el) => {
           const style = getComputedStyle(el);
           if (/9999px/.test(style.boxShadow)) return true;
@@ -89,7 +102,7 @@ test('every step stays readable at 100% and 50% zoom', async ({ page }, info) =>
           const alpha = parts.length === 4 ? Number(parts[3]) : 1;
           return alpha > 0.45;
         });
-        return [title, plain, note, targetOk ? 'ok' : `target covered ${id}`, arrowHits ? 'arrow on target' : 'ok', mag ? 'magnifier' : 'ok', veil.length ? `full-screen veil ${veil.length}` : 'ok'].filter((item) => item !== 'ok').join('; ');
+        return [title, plain, note, targetOk ? 'ok' : `target covered ${id}`, arrowHits ? 'arrow on target' : 'ok', mag ? 'magnifier' : 'ok', veil.length ? `full-screen veil ${veil.length}` : 'ok', iou >= 0.8 ? 'ok' : `iou ${iou.toFixed(2)}`].filter((item) => item !== 'ok').join('; ');
       }), { message: `${step.id} zoom ${zoom}` }).toBe('');
       if (step.route === 'home') {
         await page.evaluate(() => window.scrollTo(0, 0));
@@ -106,10 +119,10 @@ test('every step stays readable at 100% and 50% zoom', async ({ page }, info) =>
         expect(tabHit, `${step.id} zoom ${zoom} tab`).toBe('ok');
         await app.evaluate((el) => {
           const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect().bottom ?? 0;
+          const dock = document.querySelector('[data-testid="guide-dock"]')?.getBoundingClientRect().top ?? window.innerHeight;
           const box = el.getBoundingClientRect();
-          if (box.top < lesson + 8 || box.bottom > window.innerHeight - 8) {
-            window.scrollBy({ top: box.top - lesson - 16 });
-          }
+          const center = box.top + box.height / 2;
+          if (center < lesson + 8 || center > dock - 8) window.scrollBy({ top: box.top - (lesson + 24) });
         });
         await expect(app, `${step.id} springboard app`).toBeVisible();
         const appHit = await page.evaluate(() => {
@@ -120,6 +133,25 @@ test('every step stays readable at 100% and 50% zoom', async ({ page }, info) =>
           return node && (node === el || el.contains(node)) ? 'ok' : `app covered by ${(node as HTMLElement | null)?.className || 'nothing'}`;
         });
         expect(appHit, `${step.id} zoom ${zoom} app`).toBe('ok');
+      }
+      if (step.id === 'ori-search' && zoom === '1') {
+        const fits = await page.evaluate(() => {
+          const input = document.querySelector('[data-coach="global-search"]') as HTMLInputElement | null;
+          if (!input) return false;
+          const style = getComputedStyle(input);
+          const probe = document.createElement('span');
+          probe.textContent = input.placeholder;
+          probe.style.font = style.font;
+          probe.style.position = 'absolute';
+          probe.style.visibility = 'hidden';
+          probe.style.whiteSpace = 'nowrap';
+          document.body.appendChild(probe);
+          const needed = probe.getBoundingClientRect().width;
+          probe.remove();
+          const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+          return input.getBoundingClientRect().width + 1 >= needed + pad;
+        });
+        expect(fits, 'search placeholder fits in the box').toBeTruthy();
       }
       if (SHOTS.has(step.id) && info.project.name === 'chromium') {
         await page.screenshot({ path: `test-results/clarity-${step.id}-zoom${zoom}.png` });

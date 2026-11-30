@@ -11,8 +11,9 @@ async function targetBox(page: Page) {
     const end = document.querySelector('[data-testid="assist-long-arrow-end"]');
     if (!target || !end) return null;
     const box = target.getBoundingClientRect();
-    const cx = Number(end.getAttribute('cx'));
-    const cy = Number(end.getAttribute('cy'));
+    const tip = end.getBoundingClientRect();
+    const cx = tip.left + tip.width / 2;
+    const cy = tip.top + tip.height / 2;
     return {
       id,
       inside: cx >= box.left - 4 && cx <= box.right + 4 && cy >= box.top - 4 && cy <= box.bottom + 4,
@@ -104,10 +105,27 @@ test('new assist guides on day 0 and all four labs', async ({ page }) => {
   await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
 
   for (const zoom of ['0.5', '1', '1.5']) {
-    await page.evaluate((value) => {
-      document.documentElement.style.zoom = value;
-    }, zoom);
-    await expect.poll(async () => (await targetBox(page))?.inside).toBeTruthy();
+    // WebKit's CSS zoom does not scale position:fixed the way Firefox and Chromium do,
+    // so 50% and 150% there use a matching viewport instead of the zoom property.
+    if (test.info().project.name === 'webkit') {
+      await page.evaluate(() => { document.documentElement.style.zoom = '1'; });
+      const width = zoom === '0.5' ? 2732 : zoom === '1.5' ? 911 : 1366;
+      const height = zoom === '0.5' ? 1536 : zoom === '1.5' ? 512 : 768;
+      await page.setViewportSize({ width, height });
+    } else {
+      await page.evaluate((value) => { document.documentElement.style.zoom = value; }, zoom);
+    }
+    await expect.poll(async () => page.evaluate(() => {
+      const mark = document.querySelector('[data-testid="assist-highlighter"]')?.getBoundingClientRect();
+      const id = document.querySelector('[data-testid="assist-layer"]')?.getAttribute('data-target');
+      const target = id ? document.querySelector(`[data-coach="${id}"]`)?.getBoundingClientRect() : null;
+      if (!mark || !target || mark.width < 2 || target.width < 2) return 0;
+      const width = Math.max(0, Math.min(mark.right, target.right) - Math.max(mark.left, target.left));
+      const height = Math.max(0, Math.min(mark.bottom, target.bottom) - Math.max(mark.top, target.top));
+      const inter = width * height;
+      const union = mark.width * mark.height + target.width * target.height - inter;
+      return union > 0 ? inter / union : 0;
+    })).toBeGreaterThanOrEqual(0.8);
   }
   await page.evaluate(() => {
     document.documentElement.style.zoom = '1';

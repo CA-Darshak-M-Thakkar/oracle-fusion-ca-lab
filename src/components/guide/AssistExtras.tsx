@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AssistFeatures, shadeBands } from '../../guide/assist';
+import { CssBox, fixedScale } from '../../guide/zoom';
 import { GUJARATI_PLAIN } from '../../guide/gujarati';
 
 type Point = { x: number; y: number };
@@ -11,7 +12,7 @@ function prefersStill() {
 export const AssistExtras: React.FC<{
   show: boolean;
   features: AssistFeatures;
-  rect: DOMRect | null;
+  rect: CssBox | null;
   targetId: string | null;
   stepIndex: number;
   stepTotal: number;
@@ -29,10 +30,11 @@ export const AssistExtras: React.FC<{
       return;
     }
     const measure = () => {
+      const scale = fixedScale();
       const bubble = document.querySelector('[data-testid="coach-callout"]');
       const box = bubble?.getBoundingClientRect();
       const start = box && box.width > 2
-        ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        ? { x: (box.left + box.width / 2) / scale, y: (box.top + box.height / 2) / scale }
         : { x: Math.max(48, rect.left), y: Math.max(80, rect.top - 120) };
       const end = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       const node = targetId ? document.querySelector(`[data-coach="${targetId}"]`) : null;
@@ -109,16 +111,17 @@ export const AssistExtras: React.FC<{
   const { start, end } = geom;
   const bend = Math.min(start.y, end.y) - 70;
   const path = `M ${start.x} ${start.y} Q ${(start.x + end.x) / 2} ${bend} ${end.x} ${end.y}`;
+  const scale = fixedScale();
   const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
   const note = document.querySelector('[data-testid="coach-do"]')?.getBoundingClientRect();
   const column = document.querySelector('[data-testid="lesson-column"]')?.getBoundingClientRect();
-  const dimTop = (lesson?.bottom ?? 0) + 4;
-  const dimBottom = (note?.top ?? window.innerHeight) - 4;
-  const dimLeft = column?.left ?? 0;
-  const dimWidth = column?.width || window.innerWidth;
+  const dimTop = ((lesson?.bottom ?? 0) / scale) + 4;
+  const dimBottom = ((note?.top ?? window.innerHeight) / scale) - 4;
+  const dimLeft = (column?.left ?? 0) / scale;
+  const dimWidth = (column?.width || window.innerWidth) / scale;
   const clearOf = (box: { left: number; top: number; width: number; height: number }) => {
     const hitsTarget = box.left < rect.right && box.left + box.width > rect.left && box.top < rect.bottom && box.top + box.height > rect.top;
-    const hitsNote = !!note && box.left < note.right && box.left + box.width > note.left && box.top < note.bottom && box.top + box.height > note.top;
+    const hitsNote = !!note && box.left < note.right / scale && box.left + box.width > note.left / scale && box.top < note.bottom / scale && box.top + box.height > note.top / scale;
     return !hitsTarget && !hitsNote;
   };
   const magSize = { width: 220, height: 72 };
@@ -153,7 +156,7 @@ export const AssistExtras: React.FC<{
         </div>
       )}
       {features.longArrow && !dismissed && (
-        <svg data-testid="assist-long-arrow" className="pointer-events-none fixed left-0 top-0 z-[102]" width={window.innerWidth} height={window.innerHeight} aria-hidden="true">
+        <svg data-testid="assist-long-arrow" className="pointer-events-none fixed left-0 top-0 z-[102]" width={window.innerWidth / scale} height={window.innerHeight / scale} aria-hidden="true">
           <path
             ref={pathRef}
             data-testid="assist-long-arrow-path"

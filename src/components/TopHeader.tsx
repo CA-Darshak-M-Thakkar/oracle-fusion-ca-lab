@@ -116,7 +116,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       </div>
 
       {/* Center: Global Search */}
-      <div className="flex-1 max-w-xl mx-4 relative">
+      <div className="relative mx-2 w-[min(100%,44rem)] max-w-full shrink-0">
         <div className="relative flex items-center">
           <Search className="w-4 h-4 text-[#5E6C7A] absolute left-2.5 pointer-events-none" />
           <input

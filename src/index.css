@@ -33,8 +33,9 @@ html.light-theme .login-card { background: #ffffff; border-color: #d6dfe6; color
 html.light-theme .login-card input { background: #fff; color: #161513; }
 
 .assist-highlighter {
-  border: 6px solid #fde047;
-  box-shadow: 0 0 0 4px #22d3ee, 0 0 22px 6px rgba(253, 224, 71, 0.95);
+  outline: 4px solid #fde047;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #22d3ee, 0 0 12px 2px rgba(253, 224, 71, 0.9);
   border-radius: 8px;
 }
 .assist-blinker {

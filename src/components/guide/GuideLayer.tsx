@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, GraduationCap, Inf
 import { useERP } from '../../context/ERPContext';
 import { LAB_META, STEPS, stepIndex } from '../../guide/curriculum';
 import { AssistFeatures, AssistStyle, shadeBands } from '../../guide/assist';
+import { CssBox, fixedScale, toCssBox } from '../../guide/zoom';
 import { AssistExtras } from './AssistExtras';
 import { emitGuide } from '../../guide/events';
 import { formatHash, parseHash } from '../../guide/hash';
@@ -24,9 +25,13 @@ function boxesHit(
 }
 
 /** Short arrow sits beside the control, clear of the lesson text, the Do this line, and the control itself. */
-function placeArrow(rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }, stageLeft: number, stageWidth: number) {
-  const lesson = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
-  const note = document.querySelector('[data-testid="coach-do"]')?.getBoundingClientRect();
+function placeArrow(rect: CssBox, stageLeft: number, stageWidth: number) {
+  const scale = fixedScale();
+  const lessonEl = document.querySelector('[data-testid="lesson-bar"]')?.getBoundingClientRect();
+  const noteEl = document.querySelector('[data-testid="coach-do"]')?.getBoundingClientRect();
+  const lesson = lessonEl ? toCssBox(lessonEl, scale) : null;
+  const note = noteEl ? toCssBox(noteEl, scale) : null;
+  const viewHeight = window.innerHeight / scale;
   const size = 72;
   const candidates = [
     { top: rect.top + rect.height / 2 - 36, left: rect.left - size - 12, rotate: '0deg', dx: '10px', dy: '0px' },
@@ -36,7 +41,7 @@ function placeArrow(rect: { left: number; top: number; right: number; bottom: nu
   const stageRight = stageLeft + Math.max(stageWidth, 80);
   for (const spot of candidates) {
     const box = { left: spot.left, top: spot.top, right: spot.left + size, bottom: spot.top + size };
-    const onScreen = box.left >= stageLeft && box.right <= stageRight && box.top >= 0 && box.bottom <= window.innerHeight - 4;
+    const onScreen = box.left >= stageLeft && box.right <= stageRight && box.top >= 0 && box.bottom <= viewHeight - 4;
     if (onScreen && !boxesHit(box, rect) && !boxesHit(box, lesson) && !boxesHit(box, note)) return spot;
   }
   return candidates[0];
@@ -182,7 +187,7 @@ export const GuideProvider: React.FC<{
   const [freeExplore, setFreeExplore] = useState(false);
   const [teacherOpen, setTeacherOpen] = useState(false);
   const [wide, setWide] = useState(true);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [rect, setRect] = useState<CssBox | null>(null);
   const [guideClicked, setGuideClicked] = useState(false);
   const [ripple, setRipple] = useState<{ x: number; y: number; id: number } | null>(null);
   const [wrongToast, setWrongToast] = useState(0);
@@ -358,6 +363,7 @@ export const GuideProvider: React.FC<{
         setRect(null);
       } else {
         // The lesson bar only stays on screen (sticky) in tall windows; in short ones it scrolls away so the lab gets the room.
+        const scale = fixedScale();
         const lessonSticky = !!lessonRef.current && getComputedStyle(lessonRef.current).position === 'sticky';
         const lessonBottom = lessonSticky ? lessonRef.current!.getBoundingClientRect().bottom : 0;
         const barTop = bottomBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
@@ -371,14 +377,20 @@ export const GuideProvider: React.FC<{
           const regionTop = lessonBottom + 8;
           const regionHeight = Math.max(0, barTop - 8 - regionTop);
           const desiredTop = regionTop + Math.max(0, (regionHeight - r.height) / 2);
-          window.scrollBy({ top: r.top - desiredTop, left: 0, behavior: 'instant' as ScrollBehavior });
+          window.scrollBy({ top: (r.top - desiredTop) / scale, left: 0, behavior: 'instant' as ScrollBehavior });
         }
-        setRect(el.getBoundingClientRect());
+        setRect(toCssBox(el.getBoundingClientRect(), scale));
       }
 
+      const scale = fixedScale();
       const column = columnRef.current?.getBoundingClientRect();
       const barTop = bottomBarRef.current?.getBoundingClientRect().top ?? window.innerHeight;
-      const nextStage = { left: column?.left ?? 0, width: column?.width ?? window.innerWidth, top: column?.top ?? 0, barTop };
+      const nextStage = {
+        left: (column?.left ?? 0) / scale,
+        width: (column?.width ?? window.innerWidth) / scale,
+        top: (column?.top ?? 0) / scale,
+        barTop: barTop / scale,
+      };
       setStage((prev) => (sameBox(prev, nextStage) ? prev : nextStage));
 
       // The opened bar must not climb over the control the student has to click: cap its text area, which then scrolls.
@@ -667,7 +679,7 @@ export const GuideProvider: React.FC<{
           <div
             data-testid="assist-spotlight"
             className="pointer-events-none fixed z-[40] rounded-lg border-4 border-yellow-300"
-            style={{ left: rect!.left - 8, top: rect!.top - 8, width: rect!.width + 16, height: rect!.height + 16 }}
+            style={{ left: rect!.left, top: rect!.top, width: rect!.width, height: rect!.height }}
           />
           {shadeBands(
             { left: stage.left, top: spotTop, right: stage.left + stage.width, bottom: spotTop + maskHeight },
@@ -678,7 +690,7 @@ export const GuideProvider: React.FC<{
         </>
       )}
       {phase === 'act' && rect && assist !== 'off' && (
-        <div data-testid="assist-layer" data-assist={assist} data-target={targetId || ''} className="pointer-events-none fixed z-[100]" style={{ top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: rect.height + 16 }}>
+        <div data-testid="assist-layer" data-assist={assist} data-target={targetId || ''} className="pointer-events-none fixed z-[100]" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}>
           {assistOn(assist, 'highlighter') && <div data-testid="assist-highlighter" className="assist-highlighter absolute inset-0" />}
           {assistOn(assist, 'blinker') && <div data-testid="assist-blinker" className="assist-blinker absolute -inset-1" />}
           <div data-testid="coach-ring" className="absolute inset-0" />
