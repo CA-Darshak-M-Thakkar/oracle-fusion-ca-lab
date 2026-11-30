@@ -11,6 +11,17 @@
  *   3. Deploy > New deployment > type Web app. Execute as: Me. Who has access: Anyone. Deploy.
  *      Click Authorize access and allow. Copy the Web app URL (ends with /exec).
  *   4. Put that URL into Vercel env APPS_SCRIPT_URL (or send it to Grok Bot).
+ *
+ * Updating an existing deployment (the /exec URL stays the same):
+ *   1. Open the Oracle Lab Access sheet > Extensions > Apps Script.
+ *   2. Select all of the old code, delete it, paste this whole file, and Save (disk icon).
+ *   3. Deploy > Manage deployments.
+ *   4. On the existing Web app row, click the pencil (Edit). Do not click New deployment.
+ *   5. Version: New version. Description: clear logs.
+ *      Execute as: Me. Who has access: Anyone.
+ *   6. Click Deploy. The Web app URL ending in /exec does not change, so Vercel is left as it is.
+ *   7. Reload the tutor admin page. Delete and Clear TEST rows should work.
+ *      If the page says "Update the Apps Script first", the old version is still the one being called.
  */
 
 // Leave empty in GitHub. The private copy given to the tutor has the secret filled in here,
@@ -68,6 +79,12 @@ function handle_(ss, b) {
     case 'regenerate': return regenerate_(ss, b.code, b.newCode, b.accessDate);
     case 'recentLogins': return { logins: recentLogins_(ss, Number(b.limit) || 30) };
     case 'joined': return joined_(ss, b.code);
+    case 'listStudents': return listStudents_(ss);
+    case 'deleteLogRow': return deleteLogRow_(ss, b);
+    case 'deleteStudent': return deleteStudent_(ss, b.email);
+    case 'previewTestRows': return previewTestRows_(ss);
+    case 'clearTestRows': return clearTestRows_(ss);
+    case 'clearLogs': return clearLogs_(ss);
     default: return { ok: false, error: 'unknown action' };
   }
 }
@@ -220,6 +237,114 @@ function badTriesLastHour_(ss, email) {
     if (String(vals[i][1]) === email && String(vals[i][4]) === 'Blocked' && /code/i.test(String(vals[i][5])) && ts_(vals[i][0]) >= cutoff) count++;
   }
   return count;
+}
+
+// ---------- cleanup (admin) ----------
+// "TEST" as its own word, so a name like Greatest is kept and "TEST Robot" is removed.
+function isTestText_(v) {
+  return /\btest/i.test(String(v == null ? '' : v));
+}
+function testHits_(ss) {
+  var logs = [], students = [], codes = [];
+  var lv = tab_(ss, 'log').getDataRange().getValues();
+  for (var i = lv.length - 1; i >= 1; i--) {
+    if (isTestText_(lv[i][1]) || isTestText_(lv[i][2]) || isTestText_(lv[i][3])) {
+      logs.push({ index: i + 1, label: String(lv[i][2] || '') + ' <' + String(lv[i][1] || '') + '>' });
+    }
+  }
+  var sv = tab_(ss, 'students').getDataRange().getValues();
+  for (var s = sv.length - 1; s >= 1; s--) {
+    if (!sv[s][S.gmail]) continue;
+    if (isTestText_(sv[s][S.gmail]) || isTestText_(sv[s][S.name]) || isTestText_(sv[s][S.batch])) {
+      students.push({ index: s + 1, code: sv[s][S.code], label: String(sv[s][S.name] || '') + ' <' + String(sv[s][S.gmail] || '') + '>' });
+    }
+  }
+  var cv = tab_(ss, 'codes').getDataRange().getValues();
+  for (var c = cv.length - 1; c >= 1; c--) {
+    if (!cv[c][C.code]) continue;
+    if (isTestText_(cv[c][C.batch]) || isTestText_(cv[c][C.code])) {
+      codes.push({ index: c + 1, label: String(cv[c][C.code]) + ' (batch ' + String(cv[c][C.batch]) + ')' });
+    }
+  }
+  return { logs: logs, students: students, codes: codes };
+}
+function previewTestRows_(ss) {
+  var h = testHits_(ss);
+  return {
+    logs: h.logs.length, students: h.students.length, codes: h.codes.length,
+    logSamples: h.logs.slice(0, 8).map(function (x) { return x.label; }),
+    studentSamples: h.students.slice(0, 8).map(function (x) { return x.label; }),
+    codeSamples: h.codes.slice(0, 8).map(function (x) { return x.label; })
+  };
+}
+function releaseSeat_(ss, codeText) {
+  var c = findCode_(ss, codeText);
+  if (!c) return;
+  var used = Number(c.row[C.used]) || 0;
+  if (used > 0) tab_(ss, 'codes').getRange(c.index, C.used + 1).setValue(used - 1);
+}
+function clearTestRows_(ss) {
+  var h = testHits_(ss);
+  var students = tab_(ss, 'students');
+  for (var i = 0; i < h.students.length; i++) {
+    releaseSeat_(ss, h.students[i].code);
+    students.deleteRow(h.students[i].index);
+  }
+  var codes = tab_(ss, 'codes');
+  for (var j = 0; j < h.codes.length; j++) codes.deleteRow(h.codes[j].index);
+  var log = tab_(ss, 'log');
+  for (var k = 0; k < h.logs.length; k++) log.deleteRow(h.logs[k].index);
+  return { logs: h.logs.length, students: h.students.length, codes: h.codes.length };
+}
+/** One sign-in, matched on time + email (plus the other columns when the page sends them), never on a row number. */
+function deleteLogRow_(ss, b) {
+  var time = String(b.time || '').trim();
+  var email = lower_(b.email);
+  if (!time || !email) return { ok: false, error: 'missing key' };
+  var sh = tab_(ss, 'log');
+  var vals = sh.getDataRange().getValues();
+  for (var i = vals.length - 1; i >= 1; i--) {
+    if (ts_(vals[i][0]) !== time || lower_(vals[i][1]) !== email) continue;
+    if (b.name != null && String(vals[i][2]) !== String(b.name)) continue;
+    if (b.batch != null && String(vals[i][3]) !== String(b.batch)) continue;
+    if (b.result != null && String(vals[i][4]) !== String(b.result)) continue;
+    if (b.reason != null && String(vals[i][5]) !== String(b.reason)) continue;
+    sh.deleteRow(i + 1);
+    return { deleted: 1 };
+  }
+  return { ok: false, error: 'not found' };
+}
+/** Every Students row for this Gmail. Other people stay. The code's used-count drops by one per row so they can join again. */
+function deleteStudent_(ss, email) {
+  email = lower_(email);
+  if (!email) return { ok: false, error: 'missing email' };
+  var sh = tab_(ss, 'students');
+  var vals = sh.getDataRange().getValues();
+  var n = 0;
+  for (var i = vals.length - 1; i >= 1; i--) {
+    if (lower_(vals[i][S.gmail]) !== email) continue;
+    releaseSeat_(ss, vals[i][S.code]);
+    sh.deleteRow(i + 1);
+    n++;
+  }
+  if (!n) return { ok: false, error: 'not found' };
+  return { deleted: n };
+}
+function listStudents_(ss) {
+  var vals = tab_(ss, 'students').getDataRange().getValues();
+  var out = [];
+  for (var i = vals.length - 1; i >= 1; i--) {
+    if (!vals[i][S.gmail]) continue;
+    out.push(studentObj_(vals[i]));
+  }
+  return { students: out };
+}
+function clearLogs_(ss) {
+  var sh = tab_(ss, 'log');
+  var last = sh.getLastRow();
+  var n = last > 1 ? last - 1 : 0;
+  for (var i = last; i >= 2; i--) sh.deleteRow(i);
+  return { deleted: n };
 }
 
 // ---------- helpers ----------

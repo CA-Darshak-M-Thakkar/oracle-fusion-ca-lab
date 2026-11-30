@@ -13,8 +13,12 @@ input:focus { outline: none; border-color: #22d3ee; }
 input[readonly] { color: #9fb3c8; }
 button, .btn { display: inline-block; font-size: 22px; font-weight: 700; padding: 12px 22px; border-radius: 10px; border: 0; background: #22d3ee; color: #021018; cursor: pointer; text-decoration: none; margin-top: 18px; }
 button.ghost, .btn.ghost { background: transparent; color: #22d3ee; border: 2px solid #22d3ee; }
-button.danger { background: #fb7185; color: #1a0207; }
-button.small { font-size: 17px; padding: 7px 12px; margin: 0 6px 0 0; }
+button.small { font-size: 18px; padding: 8px 12px; margin: 0 6px 0 0; }
+button.danger, button.small.danger {
+  background: #b91c1c; color: #ffffff; border: 3px solid #fecaca;
+  font-size: 20px; font-weight: 800; padding: 12px 16px; margin: 6px 10px 6px 0;
+}
+button.danger:focus, button.small.danger:focus { outline: 3px solid #fff; outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: wait; }
 .msg { margin-top: 16px; padding: 14px 16px; border-radius: 10px; font-size: 21px; }
 .msg.err { background: #3b0a14; border: 2px solid #fb7185; color: #ffe4e8; }
@@ -33,3 +37,10 @@ td.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 19p
 .pill.open, .pill.Allowed { background: #064e3b; color: #a7f3d0; }
 .pill.shut, .pill.Blocked { background: #4c0519; color: #fecdd3; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.lead { font-size: 22px; color: #f5f7fb; margin: 0 0 8px; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .78); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 18px; }
+.modal-card { background: #0d1320; border: 3px solid #fecaca; border-radius: 16px; padding: 28px; max-width: 680px; width: 100%; }
+.modal-card h2 { font-size: 34px; margin: 0 0 12px; }
+.modal-card p { font-size: 22px; white-space: pre-wrap; margin: 0 0 12px; }
+.modal-card input { margin-top: 8px; }

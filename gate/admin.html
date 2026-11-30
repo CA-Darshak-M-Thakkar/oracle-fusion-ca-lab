@@ -42,10 +42,36 @@
   </section>
 
   <section class="card">
+    <h2>Clean up</h2>
+    <p class="lead">Clear TEST rows removes sign-ins, students and batch codes whose email, name, batch or code contains TEST. Real class rows stay.</p>
+    <div class="row-actions">
+      <button type="button" class="danger" id="clear-test" data-testid="clear-test">Clear TEST rows</button>
+      <button type="button" class="danger" id="clear-logs" data-testid="clear-logs">Clear all sign-in logs</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Students</h2>
+    <table><thead><tr><th>Gmail</th><th>Name</th><th>Batch</th><th>Code</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody id="students"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table>
+  </section>
+
+  <section class="card">
     <h2>Recent sign-ins</h2>
-    <table><thead><tr><th>Time IST</th><th>Gmail</th><th>Name</th><th>Batch</th><th>Result</th><th>Reason</th></tr></thead><tbody id="logins"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table>
+    <table><thead><tr><th>Time IST</th><th>Gmail</th><th>Name</th><th>Batch</th><th>Result</th><th>Reason</th><th></th></tr></thead><tbody id="logins"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table>
   </section>
 </main>
+<div id="ask" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ask-title" data-testid="confirm-dialog">
+  <div class="modal-card">
+    <h2 id="ask-title">Delete this?</h2>
+    <p id="ask-body" data-testid="confirm-body"></p>
+    <p id="ask-hint" class="lead hidden"></p>
+    <input id="ask-type" class="hidden" data-testid="confirm-type" autocomplete="off">
+    <div class="row-actions">
+      <button type="button" class="danger" id="ask-yes" data-testid="confirm-yes">Delete</button>
+      <button type="button" class="ghost" id="ask-no" data-testid="confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
 <script src="/admin.js"></script>
 </body>
 </html>

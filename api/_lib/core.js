@@ -94,6 +94,15 @@ export async function sheet(action, data = {}) {
   return out;
 }
 
+/** Turn a sheet-backend failure into a status the admin page can show. An old Apps Script
+ *  that does not know a new action must say so in plain words, not fail silently. */
+export function scriptFailure(e) {
+  const message = String(e?.message || 'error');
+  if (/unknown action/i.test(message)) return { error: 'Update the Apps Script first', status: 409 };
+  if (/^Sheet: not found$/i.test(message)) return { error: 'That row is already gone. The list has been refreshed.', status: 404 };
+  return { error: message.replace(/^Sheet: /, ''), status: 502 };
+}
+
 export async function logAttempt(email, name, batch, result, reason) {
   try { await sheet('log', { email, name, batch, result, reason }); } catch (e) { console.error('log failed', e?.message); }
 }

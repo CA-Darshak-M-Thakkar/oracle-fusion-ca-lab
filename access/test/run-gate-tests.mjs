@@ -208,6 +208,73 @@ for (const row of log) if (row[1] === 'hacker@gmail.com') row[0] = new Date(row[
 r = await h.req('/api/join', { json: { name: 'H', icai: 'W', city: 'R', code: code3b } }); check('wrong tries older than 1 hour no longer lock', r.body.status === 'approved', JSON.stringify(r.body));
 r = await anon.req('/mock-script', { json: { action: 'listCodes', secret: 'wrong' } }); check('Apps Script rejects wrong secret', r.body.ok === false && r.body.error === 'unauthorised');
 
+// 13. Admin cleanup. Still the in-memory sheet; nothing here talks to Google.
+r = await anon.req('/api/admin/students'); check('student list blocked without auth', r.status === 403);
+r = await anon.req('/api/admin/students', { json: { email: 'asha.student@gmail.com' } }); check('delete student blocked without auth', r.status === 403);
+r = await anon.req('/api/admin/logins', { json: { action: 'clearAll' } }); check('clear logs blocked without auth', r.status === 403);
+r = await anon.req('/api/admin/cleanup', { json: { action: 'clearTest' } }); check('clear TEST blocked without auth', r.status === 403);
+r = await asha.req('/api/admin/students', { json: { email: 'asha.student@gmail.com' } }); check('student cannot delete a student', r.status === 403);
+r = await asha.req('/api/admin/cleanup', { json: { action: 'previewTest' } }); check('student cannot preview TEST rows', r.status === 403);
+
+r = await admin.req('/api/admin/codes', { json: { action: 'create', batchNo: '40', endDate: plus(4), maxUses: 10 } });
+const code40 = r.body.code.code;
+const keep = new Client(); await keep.signIn('keep.student@gmail.com', 'Keep Person');
+r = await keep.req('/api/join', { json: { name: 'Keep Person', icai: 'WRO40', city: 'Rajkot', code: code40 } }); check('keep student joins', r.body.status === 'approved');
+const gone = new Client(); await gone.signIn('gone.student@gmail.com', 'Gone Person');
+r = await gone.req('/api/join', { json: { name: 'Gone Person', icai: 'WRO41', city: 'Rajkot', code: code40 } }); check('gone student joins', r.body.status === 'approved');
+const greatest = new Client(); await greatest.signIn('greatest.student@gmail.com', 'Greatest Shah');
+r = await greatest.req('/api/join', { json: { name: 'Greatest Shah', icai: 'WRO42', city: 'Rajkot', code: code40 } }); check('name containing est but not TEST joins', r.body.status === 'approved');
+check('three students on batch 40', tab('Students').filter((x) => x[4] === '40').length === 3);
+r = await admin.req('/api/admin/students', { json: { email: 'gone.student@gmail.com' } });
+check('delete student by email', r.status === 200 && r.body.deleted === 1, JSON.stringify(r.body));
+check('other students stay after one delete', tab('Students').some((x) => x[0] === 'keep.student@gmail.com') && tab('Students').some((x) => x[0] === 'greatest.student@gmail.com') && !tab('Students').some((x) => x[0] === 'gone.student@gmail.com'));
+check('deleting a student frees one seat', tab('Codes').find((x) => x[2] === code40)[5] === 2);
+r = await gone.signIn('gone.student@gmail.com', 'Gone Person');
+check('deleted student must join again', r.body.status === 'form', JSON.stringify(r.body));
+r = await gone.req('/api/join', { json: { name: 'Gone Person', icai: 'WRO41', city: 'Rajkot', code: code40 } });
+check('deleted student can join again with a code', r.body.status === 'approved', JSON.stringify(r.body));
+check('re-join did not duplicate the student', tab('Students').filter((x) => x[0] === 'gone.student@gmail.com').length === 1);
+
+const logBody = (email, reason) => JSON.stringify({ secret: SECRET, action: 'log', email, name: 'Dup', batch: '40', result: 'Blocked', reason });
+gas.doPost(logBody('dup@gmail.com', 'Code not found'));
+gas.doPost(logBody('dup@gmail.com', 'Code full'));
+r = await admin.req('/api/admin/logins');
+const full = r.body.logins.find((l) => l.gmail === 'dup@gmail.com' && l.reason === 'Code full');
+const beforeDelete = tab('Login Log').length;
+r = await admin.req('/api/admin/logins', { json: { action: 'delete', time: full.time, email: full.gmail, name: full.name, batch: full.batch, result: full.result, reason: full.reason } });
+check('delete one sign-in by time and email', r.status === 200 && r.body.deleted === 1, JSON.stringify(r.body));
+gas.doPost(logBody('later@gmail.com', 'Code not found'));
+check('same-second twin with a different reason stays, and a later row is not the one removed', tab('Login Log').some((x) => x[1] === 'dup@gmail.com' && x[5] === 'Code not found') && !tab('Login Log').some((x) => x[1] === 'dup@gmail.com' && x[5] === 'Code full') && tab('Login Log').some((x) => x[1] === 'later@gmail.com') && tab('Login Log').length === beforeDelete);
+
+r = await admin.req('/api/admin/codes', { json: { action: 'create', batchNo: 'TEST', endDate: plus(3), maxUses: 5 } });
+const testCode = r.body.code.code;
+check('TEST batch code was created', /^BTEST-/.test(testCode || ''), testCode);
+const robot = new Client(); await robot.signIn('robot@test.com', 'TEST Robot');
+r = await robot.req('/api/join', { json: { name: 'TEST Robot', icai: 'TEST1', city: 'Rajkot', code: testCode } });
+check('TEST student joins', r.body.status === 'approved', JSON.stringify(r.body));
+r = await admin.req('/api/admin/cleanup', { json: { action: 'previewTest' } });
+check('preview names the TEST student and code and not Keep', r.status === 200 && r.body.students >= 1 && r.body.codes >= 1 && r.body.studentSamples.some((s) => /TEST Robot/.test(s)) && r.body.codeSamples.some((s) => s.includes(testCode)) && !r.body.studentSamples.some((s) => /Keep Person/.test(s)), JSON.stringify(r.body));
+const keepBefore = tab('Students').filter((x) => x[0] === 'keep.student@gmail.com').length;
+r = await admin.req('/api/admin/cleanup', { json: { action: 'clearTest' } });
+check('clear TEST removes the test student, sign-ins and code', r.status === 200 && r.body.students >= 1 && r.body.codes >= 1, JSON.stringify(r.body));
+check('real students and the word Greatest stay', tab('Students').filter((x) => x[0] === 'keep.student@gmail.com').length === keepBefore && tab('Students').some((x) => x[0] === 'greatest.student@gmail.com') && !tab('Students').some((x) => x[0] === 'robot@test.com') && !tab('Codes').some((x) => x[2] === testCode));
+check('TEST sign-ins are gone and a real sign-in stays', !tab('Login Log').some((x) => /TEST Robot/i.test(String(x[2])) || x[1] === 'robot@test.com') && tab('Login Log').some((x) => x[1] === 'keep.student@gmail.com'));
+
+const studentsBeforeClear = tab('Students').length;
+r = await admin.req('/api/admin/logins', { json: { action: 'clearAll' } });
+check('clear all sign-in logs', r.status === 200 && r.body.deleted > 0 && tab('Login Log').length === 1, JSON.stringify({ deleted: r.body.deleted, rows: tab('Login Log').length }));
+check('clearing logs does not remove students or codes', tab('Students').length === studentsBeforeClear && tab('Codes').some((x) => x[2] === code40));
+
+const origDoPost = gas.doPost.bind(gas);
+gas.doPost = (raw) => {
+  const b = JSON.parse(raw);
+  if (b.action === 'deleteStudent' && b.email === 'legacy@probe') return { ok: false, error: 'unknown action' };
+  return origDoPost(raw);
+};
+r = await admin.req('/api/admin/students', { json: { email: 'legacy@probe' } });
+check('old Apps Script says to update it, and does not pretend the row was deleted', r.status === 409 && r.body.error === 'Update the Apps Script first' && tab('Students').some((x) => x[0] === 'keep.student@gmail.com'), JSON.stringify(r.body));
+gas.doPost = origDoPost;
+
 console.log(results.join('\n'));
 console.log(`\n${pass} passed, ${fail} failed`);
 server.close();

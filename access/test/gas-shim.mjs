@@ -26,6 +26,7 @@ class Sheet {
   set(r, c, x) { while (this.rows.length < r) this.rows.push([]); this.rows[r - 1][c - 1] = parse(x); }
   getLastRow() { return this.rows.length; }
   appendRow(v) { this.rows.push(v.map(parse)); }
+  deleteRow(r) { if (r >= 1 && r <= this.rows.length) this.rows.splice(r - 1, 1); }
   getDataRange() { const nc = Math.max(1, ...this.rows.map((r) => r.length)); return new Range(this, 1, 1, Math.max(1, this.rows.length), nc); }
   getRange(a, b, c, d) { if (typeof a === 'string') return new Range(this, 1, 1); return new Range(this, a, b, c || 1, d || 1); }
   setFrozenRows() {}
