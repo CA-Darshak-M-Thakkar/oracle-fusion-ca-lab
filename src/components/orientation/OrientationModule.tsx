@@ -56,9 +56,9 @@ export const OrientationModule: React.FC = () => {
   const slide = SLIDES[stepId] ?? SLIDES['ori-erp'];
   return (
     <div className="mx-auto max-w-3xl px-5 py-8 pb-28">
-      <p className="text-base font-semibold uppercase tracking-wide text-sky-300">Day 0 · Orientation</p>
-      <h1 className="mt-2 text-4xl font-semibold text-slate-50">{slide.title}</h1>
-      <div className="mt-6 space-y-4 text-xl leading-relaxed text-slate-100">
+      <p className="lesson-kicker text-base font-semibold uppercase tracking-wide">Day 0 · Orientation</p>
+      <h1 className="lesson-title mt-2 text-4xl font-semibold">{slide.title}</h1>
+      <div className="lesson-body mt-6 space-y-4 text-xl leading-relaxed">
         {slide.body.map((p) => (
           <p key={p}>{p}</p>
         ))}

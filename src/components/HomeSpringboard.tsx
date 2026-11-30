@@ -189,7 +189,7 @@ export const HomeSpringboard: React.FC = () => {
         </h1>
 
         {/* Category Tabs */}
-        <h2 className="mt-6 text-[13px] font-semibold uppercase tracking-wide text-[#1D3549]/80">Springboard</h2>
+        <h2 className="spring-ink mt-6 text-[13px] font-semibold uppercase tracking-wide">Springboard</h2>
         <div data-coach="springboard" className="mt-2 flex max-w-full items-center gap-6 overflow-x-auto border-b border-white/30 pb-2">
           {SPRINGBOARD_TABS.map((tab) => {
             const active = activeSpringboardTab === tab;
@@ -197,10 +197,10 @@ export const HomeSpringboard: React.FC = () => {
               <button
                 key={tab}
                 onClick={() => setActiveSpringboardTab(tab)}
-                className={`whitespace-nowrap text-[13.5px] pb-2 -mb-[9px] transition-all ${
+                className={`spring-ink whitespace-nowrap text-[13.5px] pb-2 -mb-[9px] transition-all ${
                   active
-                    ? 'text-[#0A2538] font-semibold border-b-2 border-[#0A2538]'
-                    : 'text-[#1D3549]/80 hover:text-[#0A2538] font-normal'
+                    ? 'font-semibold border-b-2 border-current'
+                    : 'font-normal'
                 }`}
               >
                 {tab}
@@ -213,7 +213,7 @@ export const HomeSpringboard: React.FC = () => {
         <div className="mt-7 grid grid-cols-1 md:grid-cols-12 gap-8">
           {/* Quick Actions */}
           <div className="md:col-span-4">
-            <div className="text-[11px] font-bold tracking-wider uppercase text-[#1D3549]/80 mb-3">
+            <div className="spring-ink text-[11px] font-bold tracking-wider uppercase mb-3">
               QUICK ACTIONS
             </div>
             <div className="space-y-1.5">
@@ -221,7 +221,7 @@ export const HomeSpringboard: React.FC = () => {
                 <button
                   key={idx}
                   onClick={() => navigate(qa.route)}
-                  className="w-full text-left px-3 py-2 rounded-[4px] bg-white/45 hover:bg-white/80 text-[#0F2C40] text-[13px] font-medium flex items-center justify-between transition-colors shadow-sm"
+                  className="spring-action w-full text-left px-3 py-2 rounded-[4px] text-[13px] font-medium flex items-center justify-between transition-colors shadow-sm"
                 >
                   <span>{qa.label}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#00688C]" />
@@ -232,7 +232,7 @@ export const HomeSpringboard: React.FC = () => {
 
           {/* Apps Circular Icons */}
           <div className="md:col-span-8">
-            <div className="text-[11px] font-bold tracking-wider uppercase text-[#1D3549]/80 mb-4">
+            <div className="spring-ink text-[11px] font-bold tracking-wider uppercase mb-4">
               APPS
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -262,7 +262,7 @@ export const HomeSpringboard: React.FC = () => {
           <div data-coach="things-to-finish" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <button
               onClick={() => navigate('manage_requisitions')}
-              className="bg-white/90 hover:bg-white rounded-[4px] p-4 text-left shadow-sm border border-white transition-all"
+              className="spring-card hover:brightness-110 rounded-[4px] p-4 text-left shadow-sm border border-white/40 transition-all"
             >
               <div className="text-[11.5px] text-[#5E6C7A] font-medium">Requisitions Pending Approval</div>
               <div className="text-[26px] font-light text-[#00688C] mt-1">{pendingReq}</div>
@@ -270,7 +270,7 @@ export const HomeSpringboard: React.FC = () => {
             </button>
             <button
               onClick={() => navigate('my_receipts')}
-              className="bg-white/90 hover:bg-white rounded-[4px] p-4 text-left shadow-sm border border-white transition-all"
+              className="spring-card hover:brightness-110 rounded-[4px] p-4 text-left shadow-sm border border-white/40 transition-all"
             >
               <div className="text-[11.5px] text-[#5E6C7A] font-medium">Open Purchase Orders</div>
               <div className="text-[26px] font-light text-[#2E7D32] mt-1">{openPOs}</div>
@@ -278,7 +278,7 @@ export const HomeSpringboard: React.FC = () => {
             </button>
             <button
               onClick={() => navigate('payables_invoices')}
-              className="bg-white/90 hover:bg-white rounded-[4px] p-4 text-left shadow-sm border border-white transition-all"
+              className="spring-card hover:brightness-110 rounded-[4px] p-4 text-left shadow-sm border border-white/40 transition-all"
             >
               <div className="text-[11.5px] text-[#5E6C7A] font-medium">Unpaid AP Invoices</div>
               <div className="text-[26px] font-light text-[#D97706] mt-1">{unpaidAP}</div>
@@ -286,7 +286,7 @@ export const HomeSpringboard: React.FC = () => {
             </button>
             <button
               onClick={() => navigate('accounts_receivable')}
-              className="bg-white/90 hover:bg-white rounded-[4px] p-4 text-left shadow-sm border border-white transition-all"
+              className="spring-card hover:brightness-110 rounded-[4px] p-4 text-left shadow-sm border border-white/40 transition-all"
             >
               <div className="text-[11.5px] text-[#5E6C7A] font-medium">Open AR Invoices</div>
               <div className="text-[26px] font-light text-[#C74634] mt-1">{openAR}</div>

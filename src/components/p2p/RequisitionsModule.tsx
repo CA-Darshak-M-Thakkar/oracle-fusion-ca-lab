@@ -533,9 +533,9 @@ export const RequisitionsModule: React.FC = () => {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search requisitions or catalog items..."
-              className="w-full h-8 pl-3 pr-8 rounded-[2px] text-[#161513] text-[12.5px] focus:outline-none"
+              className="search-input w-full h-8 pl-3 pr-8 rounded-[2px] text-[12.5px] focus:outline-none"
             />
-            <Search className="w-4 h-4 text-[#5E6C7A] absolute right-2.5 top-2" />
+            <Search className="search-icon w-4 h-4 absolute right-2.5 top-2" />
           </div>
         </div>
         <div className="text-[12px] text-[#D8D3CC]">

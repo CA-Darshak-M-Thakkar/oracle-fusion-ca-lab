@@ -162,8 +162,29 @@ html.dark-theme header.oracle-header-gradient { min-height: 64px; height: auto; 
 }
 
 .oracle-header-gradient {
-  background: linear-gradient(90deg, #4B96C8 0%, #5BA7D8 100%);
+  background: linear-gradient(90deg, #075985 0%, #0C4A6E 100%);
+  color: #ffffff;
 }
+.spring-ink { color: #0A2538; }
+html.dark-theme .spring-ink { color: #F8FAFC !important; }
+.spring-action {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #0A2538;
+}
+html.dark-theme .spring-action {
+  background-color: #1E293B !important;
+  color: #F8FAFC !important;
+}
+.spring-card { background-color: #ffffff; color: #0F172A; }
+html.dark-theme .spring-card {
+  background-color: #111827 !important;
+  color: #F8FAFC !important;
+}
+html.dark-theme .spring-card .text-\[\#5E6C7A\] { color: #CBD5E1 !important; }
+html.dark-theme .spring-card .text-\[\#00688C\] { color: #7DD3FC !important; }
+html.dark-theme .spring-card .text-\[\#2E7D32\] { color: #86EFAC !important; }
+html.dark-theme .spring-card .text-\[\#D97706\] { color: #FDBA74 !important; }
+html.dark-theme .spring-card .text-\[\#C74634\] { color: #FECACA !important; }
 
 .oracle-input {
   @apply border border-[#BCC6D0] rounded-[3px] px-2.5 py-1 text-[13px] bg-white text-[#161513] focus:outline-none focus:border-[#00688C] focus:ring-1 focus:ring-[#00688C] transition-colors;
@@ -274,12 +295,41 @@ html.dark-theme .text-\[\#524C46\] {
   color: #F1F5F9 !important;
 }
 html.dark-theme .text-\[\#5E6C7A\],
-html.dark-theme .text-\[\#5E5852\],
-html.dark-theme .text-\[\#8C847C\] {
-  color: #94A3B8 !important;
+html.dark-theme .text-\[\#5E5852\] {
+  color: #CBD5E1 !important;
 }
-html.dark-theme .text-\[\#00688C\] {
-  color: #38BDF8 !important;
+html.dark-theme .text-\[\#8C847C\] { color: #CBD5E1 !important; }
+html.dark-theme .text-\[\#00688C\] { color: #7DD3FC !important; }
+html.dark-theme .text-\[\#C74634\] { color: #FECACA !important; }
+html.dark-theme .text-\[\#2E7D32\] { color: #86EFAC !important; }
+html.dark-theme .text-\[\#D97706\] { color: #FDBA74 !important; }
+html.dark-theme .bg-red-50 { background-color: #7F1D1D !important; }
+html.dark-theme .bg-green-50 { background-color: #14532D !important; }
+html.dark-theme .bg-amber-50 { background-color: #78350F !important; }
+html.dark-theme .bg-blue-50 { background-color: #0C4A6E !important; }
+html.dark-theme .text-amber-900 { color: #FDE68A !important; }
+html.dark-theme .text-\[\#0288D1\] { color: #7DD3FC !important; }
+html.dark-theme .text-\[\#BCC6D0\] { color: #CBD5E1 !important; }
+.text-\[\#C74634\] { color: #9F1239; }
+.text-\[\#D97706\] { color: #9A3412; }
+.text-\[\#8C847C\] { color: #3E4C59; }
+.text-\[\#0288D1\] { color: #075985; }
+.text-\[\#BCC6D0\] { color: #3E4C59; }
+.lesson-kicker { color: #075985; }
+.lesson-title { color: #0F172A; }
+.lesson-body { color: #1E293B; }
+html.dark-theme .lesson-kicker { color: #7DD3FC !important; }
+html.dark-theme .lesson-title { color: #F8FAFC !important; }
+html.dark-theme .lesson-body { color: #E2E8F0 !important; }
+input::placeholder,
+textarea::placeholder {
+  color: #3E4C59;
+  opacity: 1;
+}
+html.dark-theme input::placeholder,
+html.dark-theme textarea::placeholder {
+  color: #CBD5E1;
+  opacity: 1;
 }
 
 input.search-input,
@@ -307,6 +357,28 @@ html.light-theme .search-screen-result {
 html.dark-theme .search-result-line,
 html.light-theme .search-result-line {
   color: #0C4A6E !important;
+}
+.search-results-heading,
+html.dark-theme .search-results-heading,
+html.light-theme .search-results-heading {
+  background-color: #E8EEF3 !important;
+  color: #0F172A !important;
+}
+.search-result-chip,
+html.dark-theme .search-result-chip,
+html.light-theme .search-result-chip {
+  background-color: #E2E8F0 !important;
+  color: #0F172A !important;
+}
+.search-muted,
+html.dark-theme .search-muted,
+html.light-theme .search-muted {
+  color: #3E4C59 !important;
+}
+.search-icon,
+html.dark-theme .search-icon,
+html.light-theme .search-icon {
+  color: #3E4C59 !important;
 }
 
 @media print {

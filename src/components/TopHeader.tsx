@@ -127,7 +127,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       {/* Center: Global Search */}
       <div className="relative mx-2 w-[min(100%,44rem)] max-w-full shrink-0">
         <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-[#5E6C7A] absolute left-2.5 pointer-events-none" />
+          <Search className="search-icon w-4 h-4 absolute left-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
@@ -150,9 +150,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             data-testid="search-screen-result"
             className="search-screen-result relative z-40 mt-2 max-h-64 overflow-y-auto rounded-[4px] border border-[#D6DFE6] shadow-xl"
           >
-            <div className="border-b border-[#E6ECF0] bg-[#F4F6F9] px-3 py-2 text-[12px] font-semibold">Search results</div>
+            <div className="search-results-heading border-b border-[#E6ECF0] px-3 py-2 text-[12px] font-semibold">Search results</div>
             {searchResults.length === 0 ? (
-              <div className="px-3 py-3 text-[12.5px] text-[#5E5852]">No matching Oracle Fusion tasks or records.</div>
+              <div className="search-muted px-3 py-3 text-[12.5px]">No matching Oracle Fusion tasks or records.</div>
             ) : (
               searchResults.map((res, idx) => (
                 <button
@@ -165,7 +165,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="flex w-full items-start justify-between gap-3 border-b border-[#F0F3F5] px-3 py-2 text-left last:border-0 hover:bg-[#EDF6FA]"
                 >
                   <span className="search-result-line min-w-0 flex-1 whitespace-normal break-words text-[13px] font-medium leading-snug">{res.label}</span>
-                  <span className="shrink-0 rounded bg-[#EFF3F7] px-2 py-0.5 text-[11px] text-[#312D2A]">{res.category}</span>
+                  <span className="search-result-chip shrink-0 rounded px-2 py-0.5 text-[11px]">{res.category}</span>
                 </button>
               ))
             )}
