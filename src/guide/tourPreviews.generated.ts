@@ -164,7 +164,7 @@ export const TOUR_PREVIEWS: Record<string, TourPreview> = {
  "ori-search": {
   "do": "Click the search box and type Chair.",
   "short": "Nothing is posted. Search finds the Office Chair item, and later REQ-101 and PO-201.",
-  "full": "Nothing is posted. Typing Chair lists the Office Chair item (₹5,000, Nos). After you finish Lab 1 the same word also finds request REQ-101 and order PO-201, and typing Sharma finds Sharma Traders (Mumbai). The step moves on only when the search finds something. No accounting entry: search only finds a record, it does not post one.",
+  "full": "Nothing is posted. Typing Chair shows Office Chair on the screen: 10 × ₹5,000 = ₹50,000, Sharma Traders. Lab 1 records that buy as REQ-101 and PO-201. ABC Ltd, Rajkot, GSTIN 24AABCA1234A1Z5. The step moves on only when the search finds something. No accounting entry: search only finds a record, it does not post one.",
   "ca": "Search is not a control. Approval is."
  },
  "ori-todo": {

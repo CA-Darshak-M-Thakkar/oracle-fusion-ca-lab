@@ -46,7 +46,7 @@ steps:
   ori-search:
     do: "Click the search box and type Chair."
     short: "Nothing is posted. Search finds the Office Chair item, and later {{req}} and {{po}}."
-    full: "Nothing is posted. Typing Chair lists the {{itemdesc}} item (₹{{pricec}}, {{uom}}). After you finish Lab 1 the same word also finds request {{req}} and order {{po}}, and typing Sharma finds {{supplier}} (Mumbai). The step moves on only when the search finds something. No accounting entry: search only finds a record, it does not post one."
+    full: "Nothing is posted. Typing Chair shows {{itemdesc}} on the screen: {{qty}} × ₹{{pricec}} = ₹{{amountsh}}, {{supplier}}. Lab 1 records that buy as {{req}} and {{po}}. ABC Ltd, Rajkot, GSTIN 24AABCA1234A1Z5. The step moves on only when the search finds something. No accounting entry: search only finds a record, it does not post one."
     ca: "Search is not a control. Approval is."
   ori-todo:
     do: "Look at the four boxes under Things to Finish, then click Next."

@@ -189,7 +189,8 @@ export const HomeSpringboard: React.FC = () => {
         </h1>
 
         {/* Category Tabs */}
-        <div data-coach="springboard" className="mt-6 flex max-w-full items-center gap-6 overflow-x-auto border-b border-white/30 pb-2">
+        <h2 className="mt-6 text-[13px] font-semibold uppercase tracking-wide text-[#1D3549]/80">Springboard</h2>
+        <div data-coach="springboard" className="mt-2 flex max-w-full items-center gap-6 overflow-x-auto border-b border-white/30 pb-2">
           {SPRINGBOARD_TABS.map((tab) => {
             const active = activeSpringboardTab === tab;
             return (

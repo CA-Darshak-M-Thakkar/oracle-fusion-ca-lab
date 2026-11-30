@@ -217,7 +217,7 @@ const RAW_STEPS: Omit<GuideStep, 'preview'>[] = [
     id: 'p2p-submitreq',
     moduleId: 'p2p',
     title: 'Send it for approval',
-    plain: 'Press Submit. The status becomes Pending approval. The request is numbered REQ-101. You cannot approve it yourself.',
+    plain: 'Press Submit. REQ-101, created when you reviewed the cart, becomes Pending approval. You cannot approve it yourself.',
     teacher: 'Read the status aloud. Unit 4 pages 37–38: it goes to a manager.',
     route: 'edit_requisition',
     coach: ['submit-requisition'],

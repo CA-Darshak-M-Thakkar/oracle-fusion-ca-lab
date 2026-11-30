@@ -63,7 +63,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   } = useERP();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<'fav' | 'watch' | 'notif' | 'user' | null>(null);
   const [labPackOpen, setLabPackOpen] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -72,11 +71,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     const handleClick = (e: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
-        setSearchFocused(false);
       }
     };
     document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    let lastTitle = document.querySelector('[data-testid="step-title"]')?.textContent || '';
+    const watch = window.setInterval(() => {
+      const now = document.querySelector('[data-testid="step-title"]')?.textContent || '';
+      if (now && now !== lastTitle) {
+        lastTitle = now;
+        setSearchQuery('');
+      }
+    }, 250);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      window.clearInterval(watch);
+    };
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -122,12 +131,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <input
             type="text"
             value={searchQuery}
-            onFocus={() => setSearchFocused(true)}
             data-coach="global-search"
             onChange={(e) => {
               const value = e.target.value;
               setSearchQuery(value);
-              setSearchFocused(true);
               // Only complete the guided search step when the term actually finds something.
               if (searchLab(value, searchData).length > 0) {
                 emitGuide('search-used');
@@ -138,28 +145,33 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           />
         </div>
 
-        {searchFocused && searchQuery.trim() && (
-          <div className="absolute left-0 right-0 top-[34px] bg-white text-[#161513] border border-[#D6DFE6] rounded-[4px] shadow-xl overflow-hidden z-50">
+        {searchQuery.trim() && (
+          <div
+            data-testid="search-screen-result"
+            className="relative z-40 mt-2 max-h-48 overflow-y-auto rounded-[4px] border border-[#D6DFE6] bg-white text-[#161513] shadow-xl"
+          >
+            <div className="border-b border-[#E6ECF0] bg-[#F4F6F9] px-3 py-2 text-[12px] font-semibold">Search results</div>
             {searchResults.length === 0 ? (
-              <div className="px-4 py-3 text-[12px] text-[#5E5852]">No matching Oracle Fusion tasks or records.</div>
+              <div className="px-3 py-3 text-[12.5px] text-[#5E5852]">No matching Oracle Fusion tasks or records.</div>
             ) : (
               searchResults.map((res, idx) => (
                 <button
-                  key={idx}
+                  key={`screen-${idx}`}
+                  type="button"
                   onClick={() => {
                     navigate(res.route, res.id ?? null);
                     setSearchQuery('');
-                    setSearchFocused(false);
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-[#EDF6FA] border-b border-[#F0F3F5] last:border-0 flex items-center justify-between"
+                  className="flex w-full items-start justify-between gap-3 border-b border-[#F0F3F5] px-3 py-2 text-left last:border-0 hover:bg-[#EDF6FA]"
                 >
-                  <span className="text-[12.5px] font-medium text-[#00688C]">{res.label}</span>
-                  <span className="text-[11px] bg-[#EFF3F7] text-[#312D2A] px-2 py-0.5 rounded">{res.category}</span>
+                  <span className="text-[13px] font-medium text-[#00688C]">{res.label}</span>
+                  <span className="shrink-0 rounded bg-[#EFF3F7] px-2 py-0.5 text-[11px] text-[#312D2A]">{res.category}</span>
                 </button>
               ))
             )}
           </div>
         )}
+
       </div>
 
       {/* Right: Utility Icons */}

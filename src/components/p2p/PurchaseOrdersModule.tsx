@@ -246,8 +246,17 @@ export const PurchaseOrdersModule: React.FC = () => {
 
   // Sub-view: Edit Document (Purchase Order) (Pages 34-38)
   if (currentRoute === 'edit_po') {
-    const po = purchaseOrders.find((p) => p.id === selectedId) ?? purchaseOrders[0];
-    if (!po) return null;
+    const po = purchaseOrders.find((p) => p.id === selectedId)
+      ?? purchaseOrders.find((p) => !p.trainingCase && p.lines.some((l) => /chair/i.test(`${l.description} ${l.itemCode || ''}`)));
+    if (!po) {
+      return (
+        <ModuleFrame title="Edit Document (Purchase Order)" route="edit_po" caConceptTitle="Purchase order" caConceptBody="The chair order is PO-201. PO-10 is the paper case.">
+          <div className="oracle-panel p-6 text-[15px] leading-relaxed">
+            <p>The chair order is PO-201 after you create it from REQ-101 for Sharma Traders, 10 Office Chairs × ₹5,000. Press Submit to send it, then Approve. Leave PO-10, the A4 paper order, for the audit case.</p>
+          </div>
+        </ModuleFrame>
+      );
+    }
 
     return (
       <ModuleFrame

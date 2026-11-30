@@ -226,7 +226,7 @@ export const INITIAL_ITEMS: ItemMaster[] = [
     description: 'Office Chair',
     category: 'Furniture',
     uom: 'Nos',
-    unitPrice: 6000,
+    unitPrice: 5000,
     standardCost: 5000,
     onHandQty: 20,
     status: 'Active',
